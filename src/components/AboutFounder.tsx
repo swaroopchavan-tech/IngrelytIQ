@@ -25,7 +25,7 @@ export default function AboutFounder() {
 
               <div className="text-center sm:text-left">
                 <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-                  Mahesh Sr. Chavan
+                  Swaroop Chavan
                 </h3>
                 <p className="text-sm text-emerald-700 font-semibold mt-1">Founder, NutriScan</p>
               </div>

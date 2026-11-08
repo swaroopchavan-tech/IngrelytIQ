@@ -11,12 +11,15 @@ import HowItWorks from '@/components/HowItWorks';
 import Footer from '@/components/Footer';
 import BarcodeModal from '@/components/BarcodeModal';
 import AboutFounder from '@/components/AboutFounder';
+import ProductDetailModal from '@/components/ProductDetailModal';
+import { OffProduct } from '@/lib/open-food-facts';
 import { SAMPLE_PRODUCTS } from '@/data/sample-products';
 import { Product } from '@/types/product';
 
 export default function Home() {
   const [activeProduct, setActiveProduct] = useState<Product>(SAMPLE_PRODUCTS[0]);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [offProductDetail, setOffProductDetail] = useState<OffProduct | null>(null);
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-slate-900 selection:bg-emerald-100 selection:text-emerald-900">
@@ -30,6 +33,7 @@ export default function Home() {
           activeProductId={activeProduct.id}
           onSelectProduct={(product) => setActiveProduct(product)}
           onOpenScanner={() => setIsScannerOpen(true)}
+          onSelectOffProduct={(product) => setOffProductDetail(product)}
         />
 
         {/* Live Product Transparency Preview (Free V1: Nutrition, Ingredients, Declared Allergens) */}
@@ -61,6 +65,12 @@ export default function Home() {
       <BarcodeModal
         isOpen={isScannerOpen}
         onClose={() => setIsScannerOpen(false)}
+      />
+
+      {/* Open Food Facts Product Detail Modal */}
+      <ProductDetailModal
+        product={offProductDetail}
+        onClose={() => setOffProductDetail(null)}
       />
     </div>
   );

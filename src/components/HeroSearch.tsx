@@ -1,27 +1,34 @@
 'use client';
 
-import React, { useState } from 'react';
-import { SearchIcon, BarcodeIcon, CameraIcon, SparklesIcon, ShieldCheckIcon, AlertCircleIcon } from './Icons';
+import React, { useState, useEffect, useRef } from 'react';
+import { SearchIcon, BarcodeIcon, CameraIcon, SparklesIcon, ShieldCheckIcon, AlertCircleIcon, LoaderIcon } from './Icons';
 import FloatingFoodProducts from './FloatingFoodProducts';
 import { SAMPLE_PRODUCTS } from '@/data/sample-products';
 import { Product } from '@/types/product';
+import { searchProducts, OffProduct } from '@/lib/open-food-facts';
 
 interface HeroSearchProps {
   onSelectProduct: (product: Product) => void;
   onOpenScanner: () => void;
+  onSelectOffProduct: (product: OffProduct) => void;
   activeProductId: string;
 }
 
 export default function HeroSearch({
   onSelectProduct,
   onOpenScanner,
+  onSelectOffProduct,
   activeProductId,
 }: HeroSearchProps) {
   const [searchMode, setSearchMode] = useState<'name' | 'barcode'>('name');
   const [query, setQuery] = useState('');
   const [isFocused, setIsFocused] = useState(false);
+  const [offResults, setOffResults] = useState<OffProduct[]>([]);
+  const [offSearching, setOffSearching] = useState(false);
+  const [offSearched, setOffSearched] = useState(false);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Filter products based on search query
+  // Filter local sample products based on search query
   const filteredProducts = query.trim()
     ? SAMPLE_PRODUCTS.filter((p) => {
         const q = query.toLowerCase();
@@ -37,29 +44,66 @@ export default function HeroSearch({
       })
     : [];
 
+  // Debounced Open Food Facts search when in name mode
+  useEffect(() => {
+    if (searchMode !== 'name') {
+      setOffResults([]);
+      setOffSearched(false);
+      return;
+    }
+
+    const q = query.trim();
+    if (q.length < 2) {
+      setOffResults([]);
+      setOffSearched(false);
+      return;
+    }
+
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+
+    searchTimer.current = setTimeout(async () => {
+      setOffSearching(true);
+      setOffSearched(false);
+      const result = await searchProducts(q);
+      setOffSearching(false);
+      setOffSearched(true);
+      if (result.status === 'found') {
+        setOffResults(result.products);
+      } else {
+        setOffResults([]);
+      }
+    }, 600);
+
+    return () => {
+      if (searchTimer.current) clearTimeout(searchTimer.current);
+    };
+  }, [query, searchMode]);
+
   const handleSelect = (product: Product) => {
     onSelectProduct(product);
     setQuery('');
     setIsFocused(false);
-    // Smooth scroll down to preview
     const previewEl = document.getElementById('product-preview');
     if (previewEl) {
       previewEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
+  const handleSelectOff = (product: OffProduct) => {
+    onSelectOffProduct(product);
+    setIsFocused(false);
+  };
+
   const handleBarcodeSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!query.trim()) return;
 
-    // In barcode mode, open the scanner modal which performs a real
-    // Open Food Facts lookup for the entered barcode.
     if (searchMode === 'barcode') {
       onOpenScanner();
       return;
     }
 
-    // Name search: if there's an exact sample match, select it
+    // Name search: if there's an exact local match, select it
     const match = SAMPLE_PRODUCTS.find(
       (p) =>
         p.name.toLowerCase() === query.trim().toLowerCase() ||
@@ -68,10 +112,22 @@ export default function HeroSearch({
 
     if (match) {
       handleSelect(match);
+    } else if (offResults.length > 0) {
+      handleSelectOff(offResults[0]);
     } else if (filteredProducts.length > 0) {
       handleSelect(filteredProducts[0]);
     }
   };
+
+  // Deduplicate OFF results against local sample products by barcode
+  const offResultsFiltered = offResults.filter(
+    (off) => !SAMPLE_PRODUCTS.some((sp) => sp.barcode === off.barcode)
+  );
+
+  const showDropdown = isFocused && query.trim().length > 0;
+  const hasLocalMatches = filteredProducts.length > 0;
+  const hasOffMatches = offResultsFiltered.length > 0;
+  const showNoResults = offSearched && !offSearching && !hasLocalMatches && !hasOffMatches;
 
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-emerald-50/60 via-slate-50 to-white pt-10 pb-16 md:pt-16 md:pb-24 border-b border-slate-100">
@@ -161,9 +217,10 @@ export default function HeroSearch({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onFocus={() => setIsFocused(true)}
+                  onBlur={() => setTimeout(() => setIsFocused(false), 200)}
                   placeholder={
                     searchMode === 'name'
-                      ? 'Search e.g. "Atta Biscuits", "Masala Noodles", "Malt Drink", "Peanut Butter"...'
+                      ? 'Search e.g. "Oreo", "Kurkure", "Maggi", "Parle-G", "Good Day", "Aashirvaad Atta"...'
                       : 'Enter 13-digit Indian barcode (e.g., 8901030383838)...'
                   }
                   className="w-full pl-12 pr-4 py-4 text-slate-900 text-base sm:text-lg placeholder:text-slate-400 rounded-2xl bg-slate-50/70 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all"
@@ -190,17 +247,19 @@ export default function HeroSearch({
             </div>
 
             {/* Instant Filter Dropdown */}
-            {isFocused && query.trim().length > 0 && (
-              <div className="absolute left-0 right-0 mt-2 bg-white rounded-2xl border border-slate-200 shadow-2xl z-30 overflow-hidden text-left divide-y divide-slate-100">
-                {filteredProducts.length > 0 ? (
+            {showDropdown && (
+              <div className="absolute left-0 right-0 mt-2 bg-white rounded-2xl border border-slate-200 shadow-2xl z-30 overflow-hidden text-left divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
+                {/* Local sample matches */}
+                {hasLocalMatches && (
                   <>
                     <div className="px-4 py-2 bg-slate-50 text-xs font-semibold text-slate-500">
-                      Matching Verified Indian Products ({filteredProducts.length})
+                      Verified Benchmark Products ({filteredProducts.length})
                     </div>
                     {filteredProducts.map((prod) => (
                       <button
                         key={prod.id}
                         type="button"
+                        onMouseDown={(e) => e.preventDefault()}
                         onClick={() => handleSelect(prod)}
                         className="w-full px-4 py-3 text-left hover:bg-emerald-50/60 flex items-center justify-between transition-colors group cursor-pointer"
                       >
@@ -230,11 +289,71 @@ export default function HeroSearch({
                       </button>
                     ))}
                   </>
-                ) : (
-                  <div className="p-4 text-center text-sm text-slate-500">
-                    <AlertCircleIcon className="w-5 h-5 text-amber-500 mx-auto mb-1" />
-                    No exact match found for &ldquo;{query}&rdquo;. Try clicking one of our verified benchmark products below!
-                  </div>
+                )}
+
+                {/* Open Food Facts live search results */}
+                {searchMode === 'name' && (
+                  <>
+                    <div className="px-4 py-2 bg-emerald-50/50 text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
+                      <span>Open Food Facts Results</span>
+                      {offSearching && <LoaderIcon className="w-3.5 h-3.5 text-emerald-600" />}
+                      {!offSearching && hasOffMatches && (
+                        <span className="text-slate-400 font-normal">({offResultsFiltered.length})</span>
+                      )}
+                    </div>
+
+                    {offSearching && offResultsFiltered.length === 0 && (
+                      <div className="px-4 py-3 text-sm text-slate-500 flex items-center gap-2">
+                        <LoaderIcon className="w-4 h-4 text-emerald-500" />
+                        <span>Searching Open Food Facts...</span>
+                      </div>
+                    )}
+
+                    {!offSearching && hasOffMatches && (
+                      offResultsFiltered.slice(0, 8).map((prod) => (
+                        <button
+                          key={prod.barcode}
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => handleSelectOff(prod)}
+                          className="w-full px-4 py-3 text-left hover:bg-emerald-50/60 flex items-center gap-3 transition-colors group cursor-pointer"
+                        >
+                          {prod.imageSmallUrl || prod.imageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={prod.imageSmallUrl || prod.imageUrl || ''}
+                              alt={prod.name}
+                              className="w-10 h-10 rounded-lg object-cover border border-slate-200 flex-shrink-0"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-lg bg-slate-100 border border-slate-200 flex-shrink-0" />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="font-bold text-slate-900 text-sm group-hover:text-emerald-800 truncate">
+                              {prod.name}
+                            </div>
+                            <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
+                              <span className="truncate">{prod.brand}</span>
+                              <span>•</span>
+                              <span className="font-mono text-slate-400">{prod.barcode}</span>
+                            </div>
+                          </div>
+                          {prod.nutritionGrade && (
+                            <span className="inline-block px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-100 text-emerald-800 flex-shrink-0">
+                              Nutri-Score {prod.nutritionGrade.toUpperCase()}
+                            </span>
+                          )}
+                        </button>
+                      ))
+                    )}
+
+                    {showNoResults && (
+                      <div className="p-4 text-center text-sm text-slate-500">
+                        <AlertCircleIcon className="w-5 h-5 text-amber-500 mx-auto mb-1" />
+                        No products found for &ldquo;{query}&rdquo; in the Open Food Facts database.
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             )}

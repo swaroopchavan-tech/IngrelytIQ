@@ -50,7 +50,7 @@ export default function BarcodeModal({ isOpen, onClose }: BarcodeModalProps) {
 
   const stopCamera = useCallback(() => {
     if (controlsRef.current) {
-      controlsRef.current.stop();
+      try { controlsRef.current.stop(); } catch { /* already stopped */ }
       controlsRef.current = null;
     }
     if (readerRef.current) {
@@ -87,17 +87,30 @@ export default function BarcodeModal({ isOpen, onClose }: BarcodeModalProps) {
         return;
       }
 
+      // Wait a tick so the video element is definitely mounted in the DOM
+      await new Promise((r) => setTimeout(r, 50));
+
+      const videoEl = videoRef.current;
+      if (!videoEl) {
+        setCameraState({ type: 'error', message: 'Camera element could not be initialized. Please try manual entry.' });
+        return;
+      }
+
       const reader = new BrowserMultiFormatReader();
       readerRef.current = reader;
 
-      const controls = await reader.decodeFromVideoDevice(
-        undefined,
-        videoRef.current!,
+      // Prefer the back camera on phones, fall back to any camera on desktop
+      const controls = await reader.decodeFromConstraints(
+        {
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false,
+        },
+        videoEl,
         (result: Result | undefined, _err: unknown) => {
           if (result) {
             const code = result.getText().trim();
             if (code) {
-              controlsRef.current?.stop();
+              try { controlsRef.current?.stop(); } catch { /* */ }
               controlsRef.current = null;
               setScannedCode(code);
               performLookup(code);
@@ -112,8 +125,40 @@ export default function BarcodeModal({ isOpen, onClose }: BarcodeModalProps) {
       const msg = err instanceof Error ? err.message : String(err);
       if (msg.includes('Permission') || msg.includes('NotAllowed') || msg.includes('denied') || msg.includes('PermissionDenied')) {
         setCameraState({ type: 'denied', message: 'Camera access was denied. Please allow camera permission in your browser settings and try again.' });
-      } else if (msg.includes('NotFound') || msg.includes('DevicesNotFound') || msg.includes('no camera') || msg.includes('No video input')) {
-        setCameraState({ type: 'no_camera', message: 'No camera was found on this device. You can still enter the barcode manually.' });
+      } else if (msg.includes('NotFound') || msg.includes('DevicesNotFound') || msg.includes('no camera') || msg.includes('No video input') || msg.includes('OverconstrainedError')) {
+        // OverconstrainedError = back camera not available; retry with any camera
+        try {
+          const videoEl = videoRef.current;
+          if (!videoEl) throw new Error('No video element');
+          const reader = readerRef.current || new BrowserMultiFormatReader();
+          readerRef.current = reader;
+          const controls = await reader.decodeFromConstraints(
+            { video: true, audio: false },
+            videoEl,
+            (result: Result | undefined, _err: unknown) => {
+              if (result) {
+                const code = result.getText().trim();
+                if (code) {
+                  try { controlsRef.current?.stop(); } catch { /* */ }
+                  controlsRef.current = null;
+                  setScannedCode(code);
+                  performLookup(code);
+                }
+              }
+            }
+          );
+          controlsRef.current = controls;
+          setCameraState({ type: 'active' });
+          return;
+        } catch (retryErr) {
+          const retryMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
+          if (retryMsg.includes('NotFound') || retryMsg.includes('DevicesNotFound') || retryMsg.includes('No video input')) {
+            setCameraState({ type: 'no_camera', message: 'No camera was found on this device. You can still enter the barcode manually.' });
+          } else {
+            setCameraState({ type: 'error', message: `Could not start the camera: ${retryMsg}` });
+          }
+          return;
+        }
       } else {
         setCameraState({ type: 'error', message: `Could not start the camera: ${msg}` });
       }
@@ -155,6 +200,10 @@ export default function BarcodeModal({ isOpen, onClose }: BarcodeModalProps) {
     setScannedCode(null);
     if (scanMode === 'camera' && cameraState.type !== 'active') {
       startCamera();
+    } else if (scanMode === 'camera' && cameraState.type === 'active') {
+      // restart camera for next scan
+      stopCamera();
+      setTimeout(() => startCamera(), 100);
     }
   };
 
@@ -288,96 +337,107 @@ export default function BarcodeModal({ isOpen, onClose }: BarcodeModalProps) {
             <>
               {scanMode === 'camera' ? (
                 <div className="space-y-4">
-                  {/* Camera video or status messages */}
-                  {cameraState.type === 'starting' && (
-                    <div className="aspect-4/3 w-full bg-slate-950 rounded-2xl flex flex-col items-center justify-center space-y-3">
-                      <LoaderIcon className="w-8 h-8 text-emerald-400" />
-                      <p className="text-xs font-semibold text-slate-300">Starting camera...</p>
-                    </div>
-                  )}
+                  {/* Camera viewport — video element is ALWAYS mounted so ZXing can attach.
+                      Status overlays are rendered on top when camera is not active. */}
+                  <div className="relative aspect-4/3 w-full bg-slate-950 rounded-2xl overflow-hidden border-2 border-slate-800">
+                    <video
+                      ref={videoRef}
+                      className="w-full h-full object-cover"
+                      muted
+                      autoPlay
+                      playsInline
+                      preload="auto"
+                    />
 
-                  {cameraState.type === 'active' && (
-                    <div className="relative aspect-4/3 w-full bg-slate-950 rounded-2xl overflow-hidden border-2 border-slate-800">
-                      <video
-                        ref={videoRef}
-                        className="w-full h-full object-cover"
-                        muted
-                        playsInline
-                      />
-                      {/* Viewfinder overlay */}
-                      <div className="absolute inset-8 border-2 border-emerald-400/80 rounded-xl pointer-events-none">
-                        <div className="w-full h-0.5 bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_8px_#34d399] animate-[bounce_2.5s_infinite]" />
-                      </div>
-                      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-slate-900/80 rounded-full px-3 py-1">
-                        <p className="text-[11px] font-semibold text-emerald-300">Point at a barcode to scan automatically</p>
-                      </div>
-                    </div>
-                  )}
+                    {/* Viewfinder overlay (only when active) */}
+                    {cameraState.type === 'active' && (
+                      <>
+                        <div className="absolute inset-8 border-2 border-emerald-400/80 rounded-xl pointer-events-none">
+                          <div className="w-full h-0.5 bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_8px_#34d399] animate-[bounce_2.5s_infinite]" />
+                        </div>
+                        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-slate-900/80 rounded-full px-3 py-1">
+                          <p className="text-[11px] font-semibold text-emerald-300">Point at a barcode to scan automatically</p>
+                        </div>
+                      </>
+                    )}
 
-                  {cameraState.type === 'denied' && (
-                    <div className="aspect-4/3 w-full bg-rose-50 rounded-2xl border-2 border-rose-200 flex flex-col items-center justify-center p-6 text-center space-y-3">
-                      <div className="w-12 h-12 rounded-full bg-rose-100 flex items-center justify-center">
-                        <AlertCircleIcon className="w-6 h-6 text-rose-600" />
+                    {/* Starting overlay */}
+                    {cameraState.type === 'starting' && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center space-y-3 bg-slate-950">
+                        <LoaderIcon className="w-8 h-8 text-emerald-400" />
+                        <p className="text-xs font-semibold text-slate-300">Starting camera...</p>
                       </div>
-                      <p className="text-sm font-bold text-rose-900">Camera Access Denied</p>
-                      <p className="text-xs text-rose-700 leading-relaxed max-w-xs">{cameraState.message}</p>
-                      <button
-                        type="button"
-                        onClick={startCamera}
-                        className="mt-1 px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 transition-colors"
-                      >
-                        Try Again
-                      </button>
-                    </div>
-                  )}
+                    )}
 
-                  {cameraState.type === 'no_camera' && (
-                    <div className="aspect-4/3 w-full bg-amber-50 rounded-2xl border-2 border-amber-200 flex flex-col items-center justify-center p-6 text-center space-y-3">
-                      <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center">
-                        <AlertTriangleIcon className="w-6 h-6 text-amber-600" />
+                    {/* Denied overlay */}
+                    {cameraState.type === 'denied' && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center space-y-3 bg-rose-50">
+                        <div className="w-12 h-12 rounded-full bg-rose-100 flex items-center justify-center">
+                          <AlertCircleIcon className="w-6 h-6 text-rose-600" />
+                        </div>
+                        <p className="text-sm font-bold text-rose-900">Camera Access Denied</p>
+                        <p className="text-xs text-rose-700 leading-relaxed max-w-xs">{cameraState.message}</p>
+                        <button
+                          type="button"
+                          onClick={startCamera}
+                          className="mt-1 px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 transition-colors"
+                        >
+                          Try Again
+                        </button>
                       </div>
-                      <p className="text-sm font-bold text-amber-900">No Camera Available</p>
-                      <p className="text-xs text-amber-700 leading-relaxed max-w-xs">{cameraState.message}</p>
-                      <button
-                        type="button"
-                        onClick={() => switchMode('manual')}
-                        className="mt-1 px-4 py-2 rounded-xl text-xs font-bold text-amber-900 bg-amber-200 hover:bg-amber-300 transition-colors"
-                      >
-                        Enter Barcode Manually
-                      </button>
-                    </div>
-                  )}
+                    )}
 
-                  {cameraState.type === 'error' && (
-                    <div className="aspect-4/3 w-full bg-rose-50 rounded-2xl border-2 border-rose-200 flex flex-col items-center justify-center p-6 text-center space-y-3">
-                      <div className="w-12 h-12 rounded-full bg-rose-100 flex items-center justify-center">
-                        <AlertCircleIcon className="w-6 h-6 text-rose-600" />
+                    {/* No camera overlay */}
+                    {cameraState.type === 'no_camera' && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center space-y-3 bg-amber-50">
+                        <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center">
+                          <AlertTriangleIcon className="w-6 h-6 text-amber-600" />
+                        </div>
+                        <p className="text-sm font-bold text-amber-900">No Camera Available</p>
+                        <p className="text-xs text-amber-700 leading-relaxed max-w-xs">{cameraState.message}</p>
+                        <button
+                          type="button"
+                          onClick={() => switchMode('manual')}
+                          className="mt-1 px-4 py-2 rounded-xl text-xs font-bold text-amber-900 bg-amber-200 hover:bg-amber-300 transition-colors"
+                        >
+                          Enter Barcode Manually
+                        </button>
                       </div>
-                      <p className="text-sm font-bold text-rose-900">Camera Error</p>
-                      <p className="text-xs text-rose-700 leading-relaxed max-w-xs">{cameraState.message}</p>
-                      <button
-                        type="button"
-                        onClick={startCamera}
-                        className="mt-1 px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 transition-colors"
-                      >
-                        Try Again
-                      </button>
-                    </div>
-                  )}
+                    )}
 
-                  {cameraState.type === 'idle' && (
-                    <div className="aspect-4/3 w-full bg-slate-100 rounded-2xl border-2 border-slate-200 flex flex-col items-center justify-center space-y-3">
-                      <CameraIcon className="w-8 h-8 text-slate-400" />
-                      <p className="text-xs text-slate-500">Camera is off.</p>
-                      <button
-                        type="button"
-                        onClick={startCamera}
-                        className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors"
-                      >
-                        Start Camera
-                      </button>
-                    </div>
-                  )}
+                    {/* Error overlay */}
+                    {cameraState.type === 'error' && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center space-y-3 bg-rose-50">
+                        <div className="w-12 h-12 rounded-full bg-rose-100 flex items-center justify-center">
+                          <AlertCircleIcon className="w-6 h-6 text-rose-600" />
+                        </div>
+                        <p className="text-sm font-bold text-rose-900">Camera Error</p>
+                        <p className="text-xs text-rose-700 leading-relaxed max-w-xs">{cameraState.message}</p>
+                        <button
+                          type="button"
+                          onClick={startCamera}
+                          className="mt-1 px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 transition-colors"
+                        >
+                          Try Again
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Idle overlay */}
+                    {cameraState.type === 'idle' && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center space-y-3 bg-slate-100">
+                        <CameraIcon className="w-8 h-8 text-slate-400" />
+                        <p className="text-xs text-slate-500">Camera is off.</p>
+                        <button
+                          type="button"
+                          onClick={startCamera}
+                          className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors"
+                        >
+                          Start Camera
+                        </button>
+                      </div>
+                    )}
+                  </div>
 
                   {cameraState.type === 'active' && (
                     <button
