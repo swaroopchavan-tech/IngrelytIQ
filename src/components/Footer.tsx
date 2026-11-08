@@ -1,0 +1,104 @@
+import React from 'react';
+import { LeafIcon, ShieldCheckIcon } from './Icons';
+
+export default function Footer() {
+  return (
+    <footer className="bg-slate-900 text-slate-400 text-sm">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-10 pb-12 border-b border-slate-800">
+          {/* Brand Info */}
+          <div className="md:col-span-2 space-y-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white shadow-md">
+                <LeafIcon className="w-5 h-5" />
+              </div>
+              <div className="flex flex-col">
+                <span className="font-extrabold text-2xl text-white tracking-tight">
+                  Nutri<span className="text-emerald-400">Scan</span>
+                </span>
+                <span className="text-xs text-slate-400 font-medium tracking-wide">
+                  Know What&apos;s Inside.
+                </span>
+              </div>
+            </div>
+
+            <p className="text-slate-400 text-sm leading-relaxed max-w-md">
+              NutriScan is India&apos;s dedicated consumer food transparency platform. We believe every Indian family deserves uncompromised, objective facts about what they feed their children.
+            </p>
+
+            <div className="flex items-center gap-2 text-xs text-emerald-400 font-semibold pt-2">
+              <ShieldCheckIcon className="w-4 h-4" />
+              <span>100% Free of Corporate FMCG Sponsorships</span>
+            </div>
+          </div>
+
+          {/* Quick Links */}
+          <div className="space-y-3">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-white">
+              Food Intelligence
+            </h4>
+            <ul className="space-y-2 text-sm">
+              <li>
+                <a href="#product-preview" className="hover:text-emerald-400 transition-colors">
+                  Live FSSAI Label Audit
+                </a>
+              </li>
+              <li>
+                <a href="#product-comparison" className="hover:text-emerald-400 transition-colors">
+                  Compare Products (Free V1)
+                </a>
+              </li>
+              <li>
+                <a href="#freemium-roadmap" className="hover:text-emerald-400 transition-colors">
+                  Freemium Plan &amp; Roadmap
+                </a>
+              </li>
+              <li>
+                <a href="#india-focus" className="hover:text-emerald-400 transition-colors">
+                  Palm Oil Detection
+                </a>
+              </li>
+              <li>
+                <a href="#how-it-works" className="hover:text-emerald-400 transition-colors">
+                  How NutriScan Works
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          {/* Standards & Guidelines */}
+          <div className="space-y-3">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-white">
+              Official Indian Benchmarks
+            </h4>
+            <ul className="space-y-2 text-sm text-slate-400">
+              <li>FSSAI Labelling &amp; Display Regulations</li>
+              <li>ICMR-NIN Dietary Guidelines for Indians</li>
+              <li>GS1 India Barcode Standards (890 Prefix)</li>
+              <li>NOVA Food Processing Classification</li>
+            </ul>
+          </div>
+        </div>
+
+        {/* Disclaimer */}
+        <div className="pt-8 space-y-4">
+          <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-800 text-xs text-slate-400 leading-relaxed">
+            <strong className="text-slate-300 block mb-1">Consumer Transparency Disclaimer:</strong>
+            NutriScan is an independent, non-commercial public interest transparency tool. All nutritional values, ingredient weights, and allergen notes are transcribed directly from official manufacturer packaging labels as mandated by the Food Safety and Standards Authority of India (FSSAI). NutriScan does not provide individual clinical dietary prescriptions or medical diagnoses.
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+            <div>
+              © {new Date().getFullYear()} NutriScan India. All rights reserved.
+            </div>
+            <div className="flex space-x-6">
+              <span>FSSAI Compliant</span>
+              <span>Made for Indian Consumers</span>
+              <span>Vercel Powered</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+}
