@@ -52,16 +52,24 @@ export default function HeroSearch({
     e.preventDefault();
     if (!query.trim()) return;
 
-    // Check if matching barcode exists
+    // In barcode mode, open the scanner modal which performs a real
+    // Open Food Facts lookup for the entered barcode.
+    if (searchMode === 'barcode') {
+      onOpenScanner();
+      return;
+    }
+
+    // Name search: if there's an exact sample match, select it
     const match = SAMPLE_PRODUCTS.find(
-      (p) => p.barcode === query.trim() || p.barcode.includes(query.trim())
+      (p) =>
+        p.name.toLowerCase() === query.trim().toLowerCase() ||
+        p.barcode === query.trim()
     );
 
     if (match) {
       handleSelect(match);
-    } else {
-      // If none found in sample, select first product and show note
-      handleSelect(SAMPLE_PRODUCTS[0]);
+    } else if (filteredProducts.length > 0) {
+      handleSelect(filteredProducts[0]);
     }
   };
 

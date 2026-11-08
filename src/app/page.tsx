@@ -10,6 +10,7 @@ import IndiaFocus from '@/components/IndiaFocus';
 import HowItWorks from '@/components/HowItWorks';
 import Footer from '@/components/Footer';
 import BarcodeModal from '@/components/BarcodeModal';
+import AboutFounder from '@/components/AboutFounder';
 import { SAMPLE_PRODUCTS } from '@/data/sample-products';
 import { Product } from '@/types/product';
 
@@ -48,6 +49,9 @@ export default function Home() {
 
         {/* 3-Step Process & Charter */}
         <HowItWorks />
+
+        {/* About the Founder */}
+        <AboutFounder />
       </main>
 
       {/* Footer */}
@@ -57,7 +61,6 @@ export default function Home() {
       <BarcodeModal
         isOpen={isScannerOpen}
         onClose={() => setIsScannerOpen(false)}
-        onSelectProduct={(product) => setActiveProduct(product)}
       />
     </div>
   );
