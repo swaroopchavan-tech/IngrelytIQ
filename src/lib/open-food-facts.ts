@@ -83,8 +83,51 @@ function dedupeByBarcode(products: OffProduct[]): OffProduct[] {
   return result;
 }
 
+function normalize(s: string): string {
+  return s.toLowerCase().trim().replace(/\s+/g, ' ');
+}
+
+// Loose normalization also removes hyphens so "coca-cola" matches "coca cola"
+function normalizeLoose(s: string): string {
+  return normalize(s).replace(/-/g, '');
+}
+
+function scoreRelevance(product: OffProduct, normQuery: string, looseQuery: string): number {
+  const name = normalize(product.name);
+  const brand = normalize(product.brand);
+  const looseName = normalizeLoose(product.name);
+  const looseBrand = normalizeLoose(product.brand);
+
+  // Tier 1: exact product name match
+  if (name === normQuery || looseName === looseQuery) return 100;
+
+  // Tier 2: product name starts with the query (e.g. "Oreo Original" for "oreo")
+  if (name.startsWith(normQuery) || looseName.startsWith(looseQuery)) return 90;
+
+  // Tier 3: product name contains the complete search phrase
+  if (name.includes(normQuery) || looseName.includes(looseQuery)) return 80;
+
+  // Tier 4: brand name exact or starts-with match
+  if (brand === normQuery || looseBrand === looseQuery) return 75;
+  if (brand.startsWith(normQuery) || looseBrand.startsWith(looseQuery)) return 72;
+
+  // Tier 5: brand name contains the search phrase
+  if (brand.includes(normQuery) || looseBrand.includes(looseQuery)) return 65;
+
+  // Tier 6: product name contains query as a whole word
+  const nameWords = name.split(/\s+/);
+  if (nameWords.includes(normQuery)) return 55;
+
+  // Tier 7: brand contains query as a whole word
+  const brandWords = brand.split(/\s+/);
+  if (brandWords.includes(normQuery)) return 45;
+
+  // Not relevant — caller should drop these
+  return 0;
+}
+
 export async function searchProducts(query: string): Promise<OffSearchResult> {
-  const q = query.trim();
+  const q = query.trim().replace(/\s+/g, ' ');
   if (!q) {
     return { products: [], count: 0, status: 'not_found', message: 'Please enter a search term.' };
   }
@@ -95,19 +138,21 @@ export async function searchProducts(query: string): Promise<OffSearchResult> {
     if (barcodeResult.status === 'found' && barcodeResult.product) {
       return { products: [barcodeResult.product], count: 1, status: 'found' };
     }
-    // If barcode not found, fall through to text search
   }
 
-  const collectedProducts: OffProduct[] = [];
+  const normQuery = normalize(q);
+  const looseQuery = normalizeLoose(q);
 
-  // Approach 1: Open Food Facts full-text search (search_terms) — handles
-  // product names, brand names, and common aliases. The search is already
-  // case-insensitive on the server side.
+  // Single API call — the OFF search_terms endpoint is case-insensitive and
+  // does full-text matching across product names, brands, and other fields.
+  // We fetch a larger candidate set and then filter/rank client-side to keep
+  // only products whose name or brand actually matches the query.
+  let rawProducts: OffProduct[] = [];
   try {
     const params = new URLSearchParams({
       search_terms: q,
       page: '1',
-      page_size: '20',
+      page_size: '30',
       fields: SEARCH_FIELDS,
     });
     const url = `https://world.openfoodfacts.org/api/v2/search?${params.toString()}`;
@@ -117,70 +162,34 @@ export async function searchProducts(query: string): Promise<OffSearchResult> {
     if (res.ok) {
       const data = await res.json();
       if (data.products && data.products.length > 0) {
-        const products = data.products
+        rawProducts = data.products
           .map((p: Record<string, unknown>) => parseProduct(p, ''))
           .filter((p: OffProduct) => p.name !== 'Unknown Product');
-        collectedProducts.push(...products);
       }
     }
   } catch {
-    // Network error — try the next approach
+    // Network error — return not_found below
   }
 
-  // Approach 2: If the first search returned nothing or very few results,
-  // try splitting multi-word queries and searching by the most distinctive term
-  if (collectedProducts.length < 3 && q.includes(' ')) {
-    const words = q.split(/\s+/).filter((w) => w.length >= 3);
-    // Try the last word (often the product type, e.g. "Dairy Milk" -> "Milk")
-    // and the first word (often the brand, e.g. "Thums Up" -> "Thums")
-    for (const word of words.slice(0, 2)) {
-      try {
-        const params = new URLSearchParams({
-          search_terms: word,
-          page: '1',
-          page_size: '10',
-          fields: SEARCH_FIELDS,
-        });
-        const url = `https://world.openfoodfacts.org/api/v2/search?${params.toString()}`;
-        const res = await fetch(url, {
-          headers: { 'Accept': 'application/json', 'User-Agent': 'FoodIQ/1.0 (web app)' },
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.products && data.products.length > 0) {
-            const products = data.products
-              .map((p: Record<string, unknown>) => parseProduct(p, ''))
-              .filter((p: OffProduct) =>
-                p.name !== 'Unknown Product' &&
-                // Relevance filter: product name or brand must contain the
-                // original query or the individual word (case-insensitive)
-                p.name.toLowerCase().includes(q.toLowerCase()) ||
-                p.name.toLowerCase().includes(word.toLowerCase()) ||
-                p.brand.toLowerCase().includes(word.toLowerCase())
-              );
-            collectedProducts.push(...products);
-          }
-        }
-      } catch {
-        // continue to next word
-      }
-    }
+  // Deduplicate, then score and filter to only relevant products
+  const unique = dedupeByBarcode(rawProducts);
+  const scored = unique
+    .map((p) => ({ product: p, score: scoreRelevance(p, normQuery, looseQuery) }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => {
+      // Sort by relevance score first, then by scan popularity as a tiebreaker
+      if (b.score !== a.score) return b.score - a.score;
+      const aScan = a.product.scans ?? 0;
+      const bScan = b.product.scans ?? 0;
+      return bScan - aScan;
+    })
+    .map((entry) => entry.product);
+
+  if (scored.length === 0) {
+    return { products: [], count: 0, status: 'not_found', message: 'No relevant products found.' };
   }
 
-  // Deduplicate and sort by popularity (unique_scans_n = how many OFF users
-  // have scanned this product — a good proxy for relevance)
-  const unique = dedupeByBarcode(collectedProducts);
-  unique.sort((a, b) => {
-    const aScan = (a as OffProduct & { scans?: number }).scans ?? 0;
-    const bScan = (b as OffProduct & { scans?: number }).scans ?? 0;
-    return bScan - aScan;
-  });
-
-  if (unique.length === 0) {
-    return { products: [], count: 0, status: 'not_found', message: `No products found for "${q}" in the Open Food Facts database.` };
-  }
-
-  return { products: unique.slice(0, 12), count: unique.length, status: 'found' };
+  return { products: scored.slice(0, 12), count: scored.length, status: 'found' };
 }
 
 function parseProduct(p: Record<string, unknown>, fallbackCode: string): OffProduct {
