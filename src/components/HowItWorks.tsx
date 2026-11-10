@@ -35,10 +35,10 @@ export default function HowItWorks() {
             <span>Simple 3-Step Process</span>
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-            How NutriScan Works
+            How FoodIQ Works
           </h2>
           <p className="mt-3 text-slate-600 text-base sm:text-lg">
-            Food packaging in India is often designed to confuse. NutriScan brings total clarity back into the hands of 1.4 billion consumers.
+            Food packaging in India is often designed to confuse. FoodIQ brings total clarity back into the hands of 1.4 billion consumers.
           </p>
         </div>
 
@@ -77,13 +77,13 @@ export default function HowItWorks() {
         <div id="transparency-promise" className="mt-16 rounded-3xl bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-900 text-white p-8 sm:p-10 shadow-xl">
           <div className="max-w-3xl">
             <span className="px-3 py-1 rounded-md bg-emerald-500/30 text-emerald-200 text-xs font-mono uppercase tracking-wider font-bold">
-              The NutriScan Transparency Charter
+              The FoodIQ Transparency Charter
             </span>
             <h3 className="text-2xl sm:text-3xl font-extrabold mt-3 mb-4 tracking-tight">
-              Why Indian Families Can Trust NutriScan
+              Why Indian Families Can Trust FoodIQ
             </h3>
             <p className="text-emerald-100 text-sm sm:text-base leading-relaxed mb-6">
-              Unlike review platforms funded by FMCG brand marketing budgets, NutriScan does not sell featured spots, nor do we let food companies modify ratings. We simply transcribe and benchmark publicly published ingredient data against scientific nutrition thresholds.
+              Unlike review platforms funded by FMCG brand marketing budgets, FoodIQ does not sell featured spots, nor do we let food companies modify ratings. We simply transcribe and benchmark publicly published ingredient data against scientific nutrition thresholds.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-sm">

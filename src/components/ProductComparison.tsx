@@ -226,7 +226,7 @@ export default function ProductComparison({
             </div>
           </div>
 
-          {/* SLOT 3: NutriScan Plus (Future Roadmap Teaser) */}
+          {/* SLOT 3: FoodIQ Plus (Future Roadmap Teaser) */}
           <div className="bg-gradient-to-b from-slate-900 via-slate-900 to-emerald-950 text-white rounded-3xl p-6 flex flex-col justify-between border border-emerald-900/60 shadow-lg relative overflow-hidden">
             <div className="absolute top-0 right-0 w-48 h-48 bg-emerald-600/10 rounded-full blur-2xl pointer-events-none" />
 
@@ -235,7 +235,7 @@ export default function ProductComparison({
                 <span className="text-xs font-bold font-mono text-emerald-300 bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-1 rounded-lg">
                   Slot 3 • Future Roadmap
                 </span>
-                <span className="text-xs text-slate-400 font-mono">NutriScan Plus</span>
+                <span className="text-xs text-slate-400 font-mono">FoodIQ Plus</span>
               </div>
 
               <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center text-emerald-400 mb-4">
@@ -248,7 +248,7 @@ export default function ProductComparison({
                 Multi-Product Comparison (3+ Items)
               </h4>
               <p className="text-xs text-slate-300 leading-relaxed mb-6">
-                Free V1 supports 2 items side-by-side. Our upcoming <strong>NutriScan Plus</strong> tier will introduce unlimited product comparisons, automated healthier alternative swaps, and deep nutrient scores.
+                Free V1 supports 2 items side-by-side. Our upcoming <strong>FoodIQ Plus</strong> tier will introduce unlimited product comparisons, automated healthier alternative swaps, and deep nutrient scores.
               </p>
 
               <div className="space-y-2.5 text-xs text-slate-300">

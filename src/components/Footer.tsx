@@ -14,7 +14,7 @@ export default function Footer() {
               </div>
               <div className="flex flex-col">
                 <span className="font-extrabold text-2xl text-white tracking-tight">
-                  Nutri<span className="text-emerald-400">Scan</span>
+                  Food<span className="text-emerald-400">IQ</span>
                 </span>
                 <span className="text-xs text-slate-400 font-medium tracking-wide">
                   Know What&apos;s Inside.
@@ -23,7 +23,7 @@ export default function Footer() {
             </div>
 
             <p className="text-slate-400 text-sm leading-relaxed max-w-md">
-              NutriScan is India&apos;s dedicated consumer food transparency platform. We believe every Indian family deserves uncompromised, objective facts about what they feed their children.
+              FoodIQ is India&apos;s dedicated consumer food transparency platform. We believe every Indian family deserves uncompromised, objective facts about what they feed their children.
             </p>
 
             <div className="flex items-center gap-2 text-xs text-emerald-400 font-semibold pt-2">
@@ -60,7 +60,7 @@ export default function Footer() {
               </li>
               <li>
                 <a href="#how-it-works" className="hover:text-emerald-400 transition-colors">
-                  How NutriScan Works
+                  How FoodIQ Works
                 </a>
               </li>
             </ul>
@@ -84,12 +84,12 @@ export default function Footer() {
         <div className="pt-8 space-y-4">
           <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-800 text-xs text-slate-400 leading-relaxed">
             <strong className="text-slate-300 block mb-1">Consumer Transparency Disclaimer:</strong>
-            NutriScan is an independent, non-commercial public interest transparency tool. All nutritional values, ingredient weights, and allergen notes are transcribed directly from official manufacturer packaging labels as mandated by the Food Safety and Standards Authority of India (FSSAI). NutriScan does not provide individual clinical dietary prescriptions or medical diagnoses.
+            FoodIQ is an independent, non-commercial public interest transparency tool. All nutritional values, ingredient weights, and allergen notes are transcribed directly from official manufacturer packaging labels as mandated by the Food Safety and Standards Authority of India (FSSAI). FoodIQ does not provide individual clinical dietary prescriptions or medical diagnoses.
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
             <div>
-              © {new Date().getFullYear()} NutriScan India. All rights reserved.
+              © {new Date().getFullYear()} FoodIQ India. All rights reserved.
             </div>
             <div className="flex space-x-6">
               <span>FSSAI Compliant</span>

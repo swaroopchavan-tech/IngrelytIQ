@@ -26,7 +26,7 @@ export default function FreemiumRoadmap() {
         <div className="text-center max-w-3xl mx-auto mb-16">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100/70 border border-emerald-200 text-emerald-800 text-xs font-bold uppercase tracking-wider mb-3">
             <SparklesIcon className="w-3.5 h-3.5 text-emerald-600" />
-            <span>NutriScan Freemium Model</span>
+            <span>FoodIQ Freemium Model</span>
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
             Transparent by Design. Free Forever for Safety.
@@ -47,7 +47,7 @@ export default function FreemiumRoadmap() {
             <div>
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-2xl font-black text-slate-900">NutriScan Free</h3>
+                  <h3 className="text-2xl font-black text-slate-900">FoodIQ Free</h3>
                   <p className="text-xs text-slate-500 font-medium">Core public health &amp; label transparency</p>
                 </div>
                 <div className="text-right">
@@ -99,7 +99,7 @@ export default function FreemiumRoadmap() {
             <div>
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-2xl font-black text-white">NutriScan Plus</h3>
+                  <h3 className="text-2xl font-black text-white">FoodIQ Plus</h3>
                   <p className="text-xs text-slate-400 font-medium">Advanced personal dietary intelligence</p>
                 </div>
                 <div className="text-right">
@@ -137,7 +137,7 @@ export default function FreemiumRoadmap() {
                 disabled
                 className="w-full py-3.5 px-4 rounded-xl font-bold text-sm text-center text-slate-400 bg-slate-800/80 border border-slate-700/60 cursor-not-allowed block"
               >
-                NutriScan Plus • Coming Soon (No Signup Required)
+                FoodIQ Plus • Coming Soon (No Signup Required)
               </button>
             </div>
           </div>

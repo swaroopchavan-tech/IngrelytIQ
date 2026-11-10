@@ -8,7 +8,7 @@ export default function IndiaFocus() {
       stat: '~70%+',
       statLabel: 'of Indian packaged snacks & biscuits rely on fractionated palm oil',
       desc: 'Palm oil is high in palmitic saturated fats (~45-50%). Food corporations favor it due to cheap import tariffs and long shelf stability, replacing traditional Indian cold-pressed mustard, peanut, or coconut oils.',
-      action: 'NutriScan automatically alerts you whenever palm oil, palm olein, or hydrogenated vegetable fats are detected.',
+      action: 'FoodIQ automatically alerts you whenever palm oil, palm olein, or hydrogenated vegetable fats are detected.',
       badge: 'Fat Quality Audit',
       color: 'border-amber-200 bg-amber-50/40 text-amber-950',
     },
@@ -17,7 +17,7 @@ export default function IndiaFocus() {
       stat: '35-60%',
       statLabel: 'Maida (refined flour) commonly found in biscuits advertised as "Atta"',
       desc: 'Brands aggressively market "Whole Wheat Goodness" on the front panel. Under FSSAI guidelines, ingredients must be ordered by weight — yet consumers frequently find Maida (Refined Wheat Flour) listed as ingredient number one.',
-      action: 'NutriScan extracts the exact ingredient order and percentage disclosures so you know the real grain ratio.',
+      action: 'FoodIQ extracts the exact ingredient order and percentage disclosures so you know the real grain ratio.',
       badge: 'Grain Authenticity',
       color: 'border-emerald-200 bg-emerald-50/40 text-emerald-950',
     },
@@ -26,7 +26,7 @@ export default function IndiaFocus() {
       stat: '50+ Aliases',
       statLabel: 'used on Indian labels (Maltodextrin, Invert Sugar, Liquid Glucose)',
       desc: 'By fragmenting sugars across multiple technical names, manufacturers prevent "Sugar" from appearing at the top of the ingredient declaration. Products advertised as "No Added Refined Sugar" often rely on high-glycemic syrups.',
-      action: 'NutriScan aggregates all simple carbohydrates and shows the true added sugar density against ICMR guidelines.',
+      action: 'FoodIQ aggregates all simple carbohydrates and shows the true added sugar density against ICMR guidelines.',
       badge: 'Sugar Clarity',
       color: 'border-rose-200 bg-rose-50/40 text-rose-950',
     },
@@ -35,7 +35,7 @@ export default function IndiaFocus() {
       stat: '800-1200mg',
       statLabel: 'sodium per 100g in typical packaged Bhujia, Sev, and Instant Noodles',
       desc: 'A single 70-100g tea-time snack packet frequently delivers 40% to 60% of the entire daily adult sodium ceiling (2,000 mg/day recommended by ICMR-NIN).',
-      action: 'NutriScan visualizes salt content as a percentage of your daily limit rather than just milligrams in tiny font.',
+      action: 'FoodIQ visualizes salt content as a percentage of your daily limit rather than just milligrams in tiny font.',
       badge: 'Hypertension Watch',
       color: 'border-slate-200 bg-slate-50/60 text-slate-900',
     },
@@ -53,7 +53,7 @@ export default function IndiaFocus() {
             Why Food Transparency Matters Most in India
           </h2>
           <p className="mt-3 text-slate-600 text-base sm:text-lg">
-            India is experiencing a rapid surge in packaged food consumption. Here are the 4 systemic label practices NutriScan helps you see through:
+            India is experiencing a rapid surge in packaged food consumption. Here are the 4 systemic label practices FoodIQ helps you see through:
           </p>
         </div>
 

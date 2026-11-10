@@ -542,14 +542,14 @@ export default function ProductPreview({ product }: ProductPreviewProps) {
                 </div>
 
                 <div className="p-4 rounded-2xl bg-slate-100/80 text-xs text-slate-600">
-                  <span className="font-bold text-slate-800 block mb-1">NutriScan Transparency Philosophy:</span>
-                  NutriScan is an educational, consumer-first initiative. We do not provide subjective reviews or accept promotional placement. All data shown is extracted directly from verifiable manufacturer declarations on product packaging.
+                  <span className="font-bold text-slate-800 block mb-1">FoodIQ Transparency Philosophy:</span>
+                  FoodIQ is an educational, consumer-first initiative. We do not provide subjective reviews or accept promotional placement. All data shown is extracted directly from verifiable manufacturer declarations on product packaging.
                 </div>
               </div>
             )}
           </div>
 
-          {/* NutriScan Plus Roadmap Banner (Treating premium as future roadmap) */}
+          {/* FoodIQ Plus Roadmap Banner (Treating premium as future roadmap) */}
           <div className="mx-6 mb-6 sm:mx-8 sm:mb-8 p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 text-white flex flex-col md:flex-row md:items-center justify-between gap-4 border border-emerald-900/50">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
@@ -557,11 +557,11 @@ export default function ProductPreview({ product }: ProductPreviewProps) {
                   Future Roadmap
                 </span>
                 <span className="text-xs font-bold text-slate-200">
-                  NutriScan Plus (In Development)
+                  FoodIQ Plus (In Development)
                 </span>
               </div>
               <p className="text-xs text-slate-400 max-w-2xl">
-                Advanced features like chemical additive forensics, micronutrient bioavailability, automated healthier swaps, scan history, and unlimited multi-product comparisons are planned for NutriScan Plus.
+                Advanced features like chemical additive forensics, micronutrient bioavailability, automated healthier swaps, scan history, and unlimited multi-product comparisons are planned for FoodIQ Plus.
               </p>
             </div>
             <a

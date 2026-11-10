@@ -2,11 +2,11 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: "NutriScan | Know What's Inside - Indian Packaged Food Transparency",
+  title: "FoodIQ | Know What's Inside - Indian Packaged Food Transparency",
   description:
-    'NutriScan empowers Indian consumers to decode packaged food labels, detect hidden sugars, uncover industrial palm oil, and verify FSSAI nutrition claims with zero corporate bias.',
+    'FoodIQ empowers Indian consumers to decode packaged food labels, detect hidden sugars, uncover industrial palm oil, and verify FSSAI nutrition claims with zero corporate bias.',
   keywords: [
-    'NutriScan',
+    'FoodIQ',
     'FSSAI label transparency',
     'Indian packaged food nutrition',
     'palm oil detector',
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     'barcode food scanner India',
     'ICMR NIN dietary guidelines',
   ],
-  authors: [{ name: 'NutriScan' }],
+  authors: [{ name: 'FoodIQ' }],
 };
 
 export default function RootLayout({

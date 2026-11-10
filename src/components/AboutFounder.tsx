@@ -11,7 +11,7 @@ export default function AboutFounder() {
             <span>About the Founder</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            The Person Behind NutriScan
+            The Person Behind FoodIQ
           </h2>
         </div>
 
@@ -27,7 +27,7 @@ export default function AboutFounder() {
                 <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900">
                   Swaroop Chavan
                 </h3>
-                <p className="text-sm text-emerald-700 font-semibold mt-1">Founder, NutriScan</p>
+                <p className="text-sm text-emerald-700 font-semibold mt-1">Founder, FoodIQ</p>
               </div>
             </div>
 

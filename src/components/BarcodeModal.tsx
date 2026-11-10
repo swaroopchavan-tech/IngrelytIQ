@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { BrowserMultiFormatReader } from '@zxing/browser';
-import { Result } from '@zxing/library';
+import { Result, DecodeHintType, BarcodeFormat } from '@zxing/library';
 import {
   CameraIcon,
   BarcodeIcon,
@@ -47,6 +47,8 @@ export default function BarcodeModal({ isOpen, onClose }: BarcodeModalProps) {
   const readerRef = useRef<BrowserMultiFormatReader | null>(null);
   const controlsRef = useRef<{ stop: () => void } | null>(null);
   const lookupInProgress = useRef(false);
+  const lastScannedCode = useRef<string>('');
+  const lastScanTime = useRef<number>(0);
 
   const stopCamera = useCallback(() => {
     if (controlsRef.current) {
@@ -60,7 +62,12 @@ export default function BarcodeModal({ isOpen, onClose }: BarcodeModalProps) {
   }, []);
 
   const performLookup = useCallback(async (code: string) => {
+    // Prevent duplicate scans of the same barcode within 5 seconds
+    const now = Date.now();
     if (lookupInProgress.current) return;
+    if (lastScannedCode.current === code && now - lastScanTime.current < 5000) return;
+    lastScannedCode.current = code;
+    lastScanTime.current = now;
     lookupInProgress.current = true;
     setLookup({ type: 'loading' });
     setScannedCode(code);
@@ -75,6 +82,25 @@ export default function BarcodeModal({ isOpen, onClose }: BarcodeModalProps) {
     }
     lookupInProgress.current = false;
   }, []);
+
+  function createReader(): BrowserMultiFormatReader {
+    const hints = new Map();
+    // Only try the barcode formats common on Indian packaged food —
+    // this dramatically improves detection speed and reliability
+    hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+      BarcodeFormat.EAN_13,
+      BarcodeFormat.EAN_8,
+      BarcodeFormat.UPC_A,
+      BarcodeFormat.UPC_E,
+      BarcodeFormat.UPC_EAN_EXTENSION,
+    ]);
+    hints.set(DecodeHintType.TRY_HARDER, true);
+    const reader = new BrowserMultiFormatReader(hints, {
+      delayBetweenScanAttempts: 200,
+      delayBetweenScanSuccess: 500,
+    });
+    return reader;
+  }
 
   const startCamera = useCallback(async () => {
     setCameraState({ type: 'starting' });
@@ -96,7 +122,7 @@ export default function BarcodeModal({ isOpen, onClose }: BarcodeModalProps) {
         return;
       }
 
-      const reader = new BrowserMultiFormatReader();
+      const reader = createReader();
       readerRef.current = reader;
 
       // Prefer the back camera on phones, fall back to any camera on desktop
@@ -130,7 +156,7 @@ export default function BarcodeModal({ isOpen, onClose }: BarcodeModalProps) {
         try {
           const videoEl = videoRef.current;
           if (!videoEl) throw new Error('No video element');
-          const reader = readerRef.current || new BrowserMultiFormatReader();
+          const reader = readerRef.current || createReader();
           readerRef.current = reader;
           const controls = await reader.decodeFromConstraints(
             { video: true, audio: false },

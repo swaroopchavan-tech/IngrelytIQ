@@ -24,7 +24,7 @@ export default function Navbar({ onOpenScanner }: NavbarProps) {
               <div className="flex flex-col">
                 <div className="flex items-center gap-1.5">
                   <span className="font-extrabold text-2xl tracking-tight text-slate-900 group-hover:text-emerald-800 transition-colors">
-                    Nutri<span className="text-emerald-600">Scan</span>
+                    Food<span className="text-emerald-600">IQ</span>
                   </span>
                   <span className="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200 rounded">
                     India
