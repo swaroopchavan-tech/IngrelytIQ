@@ -31,6 +31,7 @@ export interface OffProduct {
     salt: number | null;
     sodium: number | null;
     fiber: number | null;
+    transFat: number | null;
   };
   sourceUrl: string;
   scans?: number;
@@ -234,6 +235,7 @@ function parseProduct(p: Record<string, unknown>, fallbackCode: string): OffProd
       salt: safeNum(nutriments['salt_100g']),
       sodium: safeNum(nutriments['sodium_100g']),
       fiber: safeNum(nutriments['fiber_100g']),
+      transFat: safeNum(nutriments['trans-fat_100g']),
     },
     sourceUrl: safeStr(p.link) || safeStr(p.url) || `https://world.openfoodfacts.org/product/${code}`,
     scans: safeNum(p.unique_scans_n) ?? 0,

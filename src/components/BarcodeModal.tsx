@@ -14,7 +14,8 @@ import {
   ExternalLinkIcon,
 } from './Icons';
 import { lookupBarcode, OffProduct } from '@/lib/open-food-facts';
-import OffProductResult from './OffProductResult';
+import ProductResultCard from './ProductResultCard';
+import { offProductToResultView } from '@/lib/result-view';
 
 interface BarcodeModalProps {
   isOpen: boolean;
@@ -250,7 +251,7 @@ export default function BarcodeModal({ isOpen, onClose }: BarcodeModalProps) {
             </div>
             <div>
               <h3 className="font-extrabold text-slate-900 text-lg">Product Barcode Scanner</h3>
-              <p className="text-xs text-slate-500">Scan or enter a barcode to look up via Open Food Facts</p>
+              <p className="text-xs text-slate-500">Scan or enter a barcode to look up a product</p>
             </div>
           </div>
           <button
@@ -301,7 +302,7 @@ export default function BarcodeModal({ isOpen, onClose }: BarcodeModalProps) {
               {lookup.type === 'loading' && (
                 <div className="flex flex-col items-center justify-center py-12 space-y-3">
                   <LoaderIcon className="w-8 h-8 text-emerald-600" />
-                  <p className="text-sm font-semibold text-slate-600">Looking up product on Open Food Facts...</p>
+                  <p className="text-sm font-semibold text-slate-600">Looking up product...</p>
                 </div>
               )}
 
@@ -309,9 +310,9 @@ export default function BarcodeModal({ isOpen, onClose }: BarcodeModalProps) {
                 <>
                   <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2">
                     <CheckCircleIcon className="w-5 h-5 text-emerald-600 flex-shrink-0" />
-                    <span className="text-sm font-semibold text-emerald-800">Product found in Open Food Facts database</span>
+                    <span className="text-sm font-semibold text-emerald-800">Product found</span>
                   </div>
-                  <OffProductResult product={lookup.product} />
+                  <ProductResultCard view={offProductToResultView(lookup.product)} />
                 </>
               )}
 

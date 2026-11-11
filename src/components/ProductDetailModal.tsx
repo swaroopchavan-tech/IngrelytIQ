@@ -3,7 +3,8 @@
 import React from 'react';
 import { XIcon, CheckCircleIcon } from './Icons';
 import { OffProduct } from '@/lib/open-food-facts';
-import OffProductResult from './OffProductResult';
+import { offProductToResultView } from '@/lib/result-view';
+import ProductResultCard from './ProductResultCard';
 
 interface ProductDetailModalProps {
   product: OffProduct | null;
@@ -15,7 +16,7 @@ export default function ProductDetailModal({ product, onClose }: ProductDetailMo
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
+      <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="p-5 sm:p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50 flex-shrink-0">
           <div className="flex items-center gap-2.5">
@@ -24,7 +25,7 @@ export default function ProductDetailModal({ product, onClose }: ProductDetailMo
             </div>
             <div>
               <h3 className="font-extrabold text-slate-900 text-lg">Product Details</h3>
-              <p className="text-xs text-slate-500">Sourced from Open Food Facts</p>
+              <p className="text-xs text-slate-500">FoodIQ label analysis</p>
             </div>
           </div>
           <button
@@ -37,8 +38,8 @@ export default function ProductDetailModal({ product, onClose }: ProductDetailMo
         </div>
 
         {/* Content Body */}
-        <div className="p-6 overflow-y-auto">
-          <OffProductResult product={product} />
+        <div className="p-4 sm:p-6 overflow-y-auto bg-slate-50">
+          <ProductResultCard view={offProductToResultView(product)} />
         </div>
       </div>
     </div>
