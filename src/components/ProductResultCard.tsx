@@ -2,6 +2,7 @@
 
 import React, { ReactNode, useState } from 'react';
 import { ProductResultView } from '@/lib/result-view';
+import { MISSING_DASH, MISSING_LABEL, NOT_PRESENT_LABEL } from '@/lib/format';
 import {
   FssaiVegIcon,
   FssaiNonVegIcon,
@@ -24,11 +25,11 @@ interface ProductResultCardProps {
 type Tab = 'nutrition' | 'ingredients' | 'insights';
 
 function display(value: number | null, unit: string): string {
-  return value === null ? 'Unknown' : `${value} ${unit}`;
+  return value === null || value === undefined ? MISSING_DASH : `${value} ${unit}`;
 }
 
 function percentOf(value: number | null, reference: number): string {
-  return value === null ? 'Unknown' : `${Math.round((value / reference) * 100)}%`;
+  return value === null || value === undefined ? MISSING_DASH : `${Math.round((value / reference) * 100)}%`;
 }
 
 function perServing(value: number | null, factor: number | null, decimals: number, unit: string): string {
@@ -41,6 +42,7 @@ export default function ProductResultCard({ view, footer }: ProductResultCardPro
   const [copied, setCopied] = useState(false);
   const n = view.nutrition;
   const factor = view.servingFactor;
+  const hasMissingNutrition = Object.values(n).some((v) => v === null);
 
   const handleCopyBarcode = () => {
     navigator.clipboard.writeText(view.barcode);
@@ -230,7 +232,7 @@ export default function ProductResultCard({ view, footer }: ProductResultCardPro
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Added Sugar Density</span>
           <div className="my-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-black text-slate-900">
-              {n.addedSugars === null ? 'Unknown' : `${n.addedSugars}g`}
+              {n.addedSugars === null ? MISSING_DASH : `${n.addedSugars}g`}
             </span>
             {n.addedSugars !== null && <span className="text-xs text-slate-500 font-medium">/ 100g</span>}
           </div>
@@ -256,7 +258,7 @@ export default function ProductResultCard({ view, footer }: ProductResultCardPro
         <div className="p-5 flex flex-col justify-between">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Sodium Density</span>
           <div className="my-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-slate-900">{n.sodiumMg === null ? 'Unknown' : `${n.sodiumMg}mg`}</span>
+            <span className="text-2xl font-black text-slate-900">{n.sodiumMg === null ? MISSING_DASH : `${n.sodiumMg}mg`}</span>
             {n.sodiumMg !== null && <span className="text-xs text-slate-500 font-medium">/ 100g</span>}
           </div>
           <div className="flex items-center justify-between text-[11px]">
@@ -271,11 +273,11 @@ export default function ProductResultCard({ view, footer }: ProductResultCardPro
         <div className="p-5 flex flex-col justify-between">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Trans Fat (FSSAI Limit)</span>
           <div className="my-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-slate-900">{n.transFat === null ? 'Unknown' : `${n.transFat}g`}</span>
+            <span className="text-2xl font-black text-slate-900">{n.transFat === null ? MISSING_DASH : `${n.transFat}g`}</span>
             {n.transFat !== null && <span className="text-xs text-slate-500 font-medium">/ 100g</span>}
           </div>
           {n.transFat === null ? (
-            <div className="text-[11px] text-slate-500">Information unavailable</div>
+            <div className="text-[11px] text-slate-500">{MISSING_LABEL}</div>
           ) : n.transFat < 0.2 ? (
             <div className="flex items-center gap-1 text-[11px] text-emerald-700 font-semibold">
               <CheckCircleIcon className="w-3.5 h-3.5" />
@@ -334,7 +336,7 @@ export default function ProductResultCard({ view, footer }: ProductResultCardPro
                     <td className="py-3 px-4 font-mono font-bold">{display(n.energyKcal, 'kcal')}</td>
                     <td className="py-3 px-4 font-mono text-slate-600">{perServing(n.energyKcal, factor, 0, 'kcal')}</td>
                     <td className="py-3 px-4 font-mono text-slate-600">
-                      {n.energyKcal === null ? 'Unknown' : percentOf(n.energyKcal, 2000)}
+                      {percentOf(n.energyKcal, 2000)}
                     </td>
                   </tr>
 
@@ -413,6 +415,13 @@ export default function ProductResultCard({ view, footer }: ProductResultCardPro
                 </tbody>
               </table>
             </div>
+
+            {hasMissingNutrition && (
+              <div className="mt-3 text-[11px] text-slate-500 flex items-center gap-1.5">
+                <InfoIcon className="w-3.5 h-3.5 flex-shrink-0" />
+                <span>Values shown as {MISSING_DASH} are {MISSING_LABEL.toLowerCase()}.</span>
+              </div>
+            )}
           </div>
         )}
 
@@ -422,7 +431,11 @@ export default function ProductResultCard({ view, footer }: ProductResultCardPro
             {view.ingredients.length === 0 ? (
               <div className="p-3.5 rounded-xl bg-slate-100 text-xs text-slate-600 flex items-center gap-2">
                 <InfoIcon className="w-4 h-4 text-slate-500 flex-shrink-0" />
-                <span>Ingredient information unavailable for this product.</span>
+                <span>
+                  {view.ingredientsStatus === 'confirmed_absent'
+                    ? `${NOT_PRESENT_LABEL} — no ingredients are listed for this product per reliable source data.`
+                    : `${MISSING_LABEL}.`}
+                </span>
               </div>
             ) : (
               <>

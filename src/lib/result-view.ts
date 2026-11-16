@@ -42,6 +42,7 @@ export interface ProductResultView {
   labels: string[];
   nutrition: ResultNutrition;
   ingredients: ResultIngredient[];
+  ingredientsStatus: 'present' | 'not_reported' | 'confirmed_absent';
   sourceUrl: string | null;
 }
 
@@ -78,6 +79,7 @@ export function productToResultView(p: Product): ProductResultView {
       sodiumMg: p.nutrition.sodiumMg,
     },
     ingredients: p.ingredients,
+    ingredientsStatus: p.ingredients.length > 0 ? 'present' : 'not_reported',
     sourceUrl: null,
   };
 }
@@ -157,6 +159,7 @@ export function offProductToResultView(p: OffProduct): ProductResultView {
       sodiumMg: n.sodium === null ? null : Math.round(n.sodium * 1000),
     },
     ingredients: hasIngredients ? splitIngredients(p.ingredients) : [],
+    ingredientsStatus: hasIngredients ? 'present' : 'not_reported',
     sourceUrl: p.sourceUrl,
   };
 }
