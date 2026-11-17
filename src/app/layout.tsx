@@ -4,17 +4,24 @@ import './globals.css';
 export const metadata: Metadata = {
   title: "FoodIQ | Know What's Inside - Indian Packaged Food Transparency",
   description:
-    'FoodIQ empowers Indian consumers to decode packaged food labels, detect hidden sugars, uncover industrial palm oil, and verify FSSAI nutrition claims with zero corporate bias.',
+    'FoodIQ helps consumers review packaged-food ingredients, allergens, and nutrition reported in Open Food Facts, with health context linked to public guidance.',
   keywords: [
     'FoodIQ',
     'FSSAI label transparency',
     'Indian packaged food nutrition',
-    'palm oil detector',
-    'hidden sugars India',
+    'food ingredient transparency',
+    'packaged food nutrition India',
     'barcode food scanner India',
-    'ICMR NIN dietary guidelines',
+    'Open Food Facts product search',
   ],
   authors: [{ name: 'FoodIQ' }],
+  verification: {
+    google: 'sH4sKhBMUnvnEvz9e6P6Myq7pxj4uW9JzmgSFb6XuIA',
+  },
+  icons: {
+    icon: '/foodiq-logo.png',
+    apple: '/foodiq-logo.png',
+  },
 };
 
 export default function RootLayout({
