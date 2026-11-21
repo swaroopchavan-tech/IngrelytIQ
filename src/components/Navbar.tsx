@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { BarcodeIcon, CameraIcon, LeafIcon, ShieldCheckIcon } from './Icons';
+import Image from 'next/image';
+import { BarcodeIcon, CameraIcon, ShieldCheckIcon } from './Icons';
 
 interface NavbarProps {
-  onOpenScanner: () => void;
+  onOpenScanner: (mode?: 'camera' | 'manual') => void;
   onSelectCategory?: (category: string) => void;
 }
 
@@ -18,9 +19,14 @@ export default function Navbar({ onOpenScanner }: NavbarProps) {
           {/* Logo & Tagline */}
           <div className="flex items-center space-x-3">
             <a href="#" className="flex items-center gap-2.5 group">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-700 via-emerald-600 to-teal-500 flex items-center justify-center text-white shadow-md shadow-emerald-700/20 group-hover:scale-105 transition-transform">
-                <LeafIcon className="w-5 h-5" />
-              </div>
+              <Image
+                src="/foodiq-logo.png"
+                alt="FoodIQ green apple checkmark logo"
+                width={64}
+                height={43}
+                className="w-14 h-10 rounded-xl object-cover shadow-md shadow-emerald-700/20 transition-transform group-hover:scale-105"
+                priority
+              />
               <div className="flex flex-col">
                 <div className="flex items-center gap-1.5">
                   <span className="font-extrabold text-2xl tracking-tight text-slate-900 group-hover:text-emerald-800 transition-colors">
@@ -78,16 +84,16 @@ export default function Navbar({ onOpenScanner }: NavbarProps) {
           {/* Action CTAs */}
           <div className="hidden sm:flex items-center space-x-3">
             <button
-              onClick={onOpenScanner}
+              onClick={() => onOpenScanner('manual')}
               type="button"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition-all hover:shadow-xs active:scale-95"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition-all hover:shadow-xs active:scale-95 cursor-pointer"
             >
               <BarcodeIcon className="w-4 h-4 text-emerald-700" />
               <span>Enter Barcode</span>
             </button>
 
             <button
-              onClick={onOpenScanner}
+              onClick={() => onOpenScanner('camera')}
               type="button"
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-md shadow-emerald-600/20 hover:shadow-emerald-600/30 transition-all active:scale-95 cursor-pointer"
             >
@@ -99,7 +105,7 @@ export default function Navbar({ onOpenScanner }: NavbarProps) {
           {/* Mobile menu button */}
           <div className="flex md:hidden items-center gap-2">
             <button
-              onClick={onOpenScanner}
+              onClick={() => onOpenScanner('camera')}
               type="button"
               className="p-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
               aria-label="Scan product"
@@ -171,7 +177,7 @@ export default function Navbar({ onOpenScanner }: NavbarProps) {
             <button
               onClick={() => {
                 setMobileMenuOpen(false);
-                onOpenScanner();
+                onOpenScanner('camera');
               }}
               className="w-full py-3 px-4 rounded-xl font-bold text-center text-white bg-emerald-600 hover:bg-emerald-700 flex items-center justify-center gap-2"
             >

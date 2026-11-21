@@ -1,16 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Product, FREE_COMPARISON_LIMIT } from '@/types/product';
+import { Product } from '@/types/product';
 import { SAMPLE_PRODUCTS } from '@/data/sample-products';
 import {
   FssaiVegIcon,
   FssaiNonVegIcon,
   LeafIcon,
-  CheckCircleIcon,
-  AlertTriangleIcon,
-  AlertCircleIcon,
-  FlameIcon,
   ShieldCheckIcon,
 } from './Icons';
 
@@ -34,19 +30,19 @@ export default function ProductComparison({
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold uppercase tracking-wider mb-2">
               <ShieldCheckIcon className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Free V1 Feature • Up to {FREE_COMPARISON_LIMIT} Products</span>
+              <span>Illustrative sample • Not live product data</span>
             </div>
             <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">
-              Side-by-Side Product Comparison
+              Sample Side-by-Side Comparison
             </h2>
             <p className="text-slate-600 text-sm mt-1 max-w-2xl">
-              Compare nutritional facts, palm oil presence, and declared allergens across Indian packaged foods to find what fits your household best.
+              Example product records illustrate how a comparison could look. These sample values are not live verified product data and should not be used to make food or health decisions.
             </p>
           </div>
 
           <div className="text-xs text-slate-500 bg-slate-50 border border-slate-200 px-3.5 py-2 rounded-xl flex items-center gap-2 self-start md:self-auto">
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            <span>Active Comparison Slot: 2 / {FREE_COMPARISON_LIMIT} (Free V1 Limit)</span>
+            <span>Sample data only · Live comparison is not available here</span>
           </div>
         </div>
 

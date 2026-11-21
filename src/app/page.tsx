@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Navbar from '@/components/Navbar';
 import HeroSearch from '@/components/HeroSearch';
 import ProductPreview from '@/components/ProductPreview';
+import FeaturedPopularProducts from '@/components/FeaturedPopularProducts';
 import ProductComparison from '@/components/ProductComparison';
 import FreemiumRoadmap from '@/components/FreemiumRoadmap';
 import IndiaFocus from '@/components/IndiaFocus';
@@ -11,38 +12,54 @@ import HowItWorks from '@/components/HowItWorks';
 import Footer from '@/components/Footer';
 import BarcodeModal from '@/components/BarcodeModal';
 import AboutFounder from '@/components/AboutFounder';
-import ProductDetailModal from '@/components/ProductDetailModal';
 import { OffProduct } from '@/lib/open-food-facts';
 import { SAMPLE_PRODUCTS } from '@/data/sample-products';
-import { Product } from '@/types/product';
 
 export default function Home() {
-  const [activeProduct, setActiveProduct] = useState<Product>(SAMPLE_PRODUCTS[0]);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
-  const [offProductDetail, setOffProductDetail] = useState<OffProduct | null>(null);
+  const [scannerInitialMode, setScannerInitialMode] = useState<'camera' | 'manual'>('camera');
+  const [activeOffProduct, setActiveOffProduct] = useState<OffProduct | null>(null);
+
+  const openScanner = (mode: 'camera' | 'manual' = 'camera') => {
+    setScannerInitialMode(mode);
+    setIsScannerOpen(true);
+  };
+
+  const selectOffProduct = (product: OffProduct) => {
+    setActiveOffProduct(product);
+    requestAnimationFrame(() => {
+      document.getElementById('searched-product-preview')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-slate-900 selection:bg-emerald-100 selection:text-emerald-900">
       {/* Top sticky navigation */}
-      <Navbar onOpenScanner={() => setIsScannerOpen(true)} />
+      <Navbar onOpenScanner={openScanner} />
 
       {/* Main Content Sections */}
       <main className="flex-1">
         {/* Hero Section with Search, Barcode Hub & 3D Floating Products */}
         <HeroSearch
-          activeProductId={activeProduct.id}
-          onSelectProduct={(product) => setActiveProduct(product)}
-          onOpenScanner={() => setIsScannerOpen(true)}
-          onSelectOffProduct={(product) => setOffProductDetail(product)}
+          onOpenScanner={openScanner}
+          onSelectOffProduct={selectOffProduct}
         />
 
+        <FeaturedPopularProducts onSelectAlternative={selectOffProduct} />
+
         {/* Live Product Transparency Preview (Free V1: Nutrition, Ingredients, Declared Allergens) */}
-        <ProductPreview product={activeProduct} />
+        {activeOffProduct && (
+          <ProductPreview
+            id="searched-product-preview"
+            product={activeOffProduct}
+            onSelectAlternative={selectOffProduct}
+          />
+        )}
 
         {/* Free V1: Limited 2-Product Comparison */}
         <ProductComparison
-          initialProductA={activeProduct}
-          initialProductB={SAMPLE_PRODUCTS.find((p) => p.id !== activeProduct.id) || SAMPLE_PRODUCTS[1]}
+          initialProductA={SAMPLE_PRODUCTS[0]}
+          initialProductB={SAMPLE_PRODUCTS[1]}
         />
 
         {/* Freemium Strategy & Roadmap Transparency Section */}
@@ -64,13 +81,9 @@ export default function Home() {
       {/* Barcode Scanner & EAN-13 Modal */}
       <BarcodeModal
         isOpen={isScannerOpen}
+        initialMode={scannerInitialMode}
         onClose={() => setIsScannerOpen(false)}
-      />
-
-      {/* Open Food Facts Product Detail Modal */}
-      <ProductDetailModal
-        product={offProductDetail}
-        onClose={() => setOffProductDetail(null)}
+        onProductFound={selectOffProduct}
       />
     </div>
   );

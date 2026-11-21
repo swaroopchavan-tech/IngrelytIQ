@@ -1,5 +1,6 @@
 import React from 'react';
-import { LeafIcon, ShieldCheckIcon } from './Icons';
+import Image from 'next/image';
+import { ShieldCheckIcon } from './Icons';
 
 export default function Footer() {
   return (
@@ -9,9 +10,13 @@ export default function Footer() {
           {/* Brand Info */}
           <div className="md:col-span-2 space-y-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white shadow-md">
-                <LeafIcon className="w-5 h-5" />
-              </div>
+              <Image
+                src="/foodiq-logo.png"
+                alt="FoodIQ green apple checkmark logo"
+                width={64}
+                height={43}
+                className="w-10 h-10 rounded-xl object-cover shadow-md shadow-emerald-700/20"
+              />
               <div className="flex flex-col">
                 <span className="font-extrabold text-2xl text-white tracking-tight">
                   Food<span className="text-emerald-400">IQ</span>
@@ -69,13 +74,13 @@ export default function Footer() {
           {/* Standards & Guidelines */}
           <div className="space-y-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-white">
-              Official Indian Benchmarks
+              Public Guidance &amp; Data Sources
             </h4>
             <ul className="space-y-2 text-sm text-slate-400">
-              <li>FSSAI Labelling &amp; Display Regulations</li>
-              <li>ICMR-NIN Dietary Guidelines for Indians</li>
-              <li>GS1 India Barcode Standards (890 Prefix)</li>
-              <li>NOVA Food Processing Classification</li>
+              <li>World Health Organization dietary guidance</li>
+              <li>European Food Safety Authority caffeine guidance</li>
+              <li>FSSAI regulations directory</li>
+              <li>Open Food Facts community product records</li>
             </ul>
           </div>
         </div>
@@ -84,7 +89,7 @@ export default function Footer() {
         <div className="pt-8 space-y-4">
           <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-800 text-xs text-slate-400 leading-relaxed">
             <strong className="text-slate-300 block mb-1">Consumer Transparency Disclaimer:</strong>
-            FoodIQ is an independent, non-commercial public interest transparency tool. All nutritional values, ingredient weights, and allergen notes are transcribed directly from official manufacturer packaging labels as mandated by the Food Safety and Standards Authority of India (FSSAI). FoodIQ does not provide individual clinical dietary prescriptions or medical diagnoses.
+            FoodIQ presents ingredient, allergen, and nutrition data reported by Open Food Facts, a community-maintained database. Records may be incomplete or incorrect and are not independently verified by FoodIQ. Health notes link to public guidance and do not provide personal medical advice; always check the current product packaging.
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
@@ -92,7 +97,7 @@ export default function Footer() {
               © {new Date().getFullYear()} FoodIQ India. All rights reserved.
             </div>
             <div className="flex space-x-6">
-              <span>FSSAI Compliant</span>
+              <span>Food Label Transparency</span>
               <span>Made for Indian Consumers</span>
               <span>Vercel Powered</span>
             </div>
