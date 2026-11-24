@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 
-const siteUrl = 'https://foodiq-india.netlify.app';
+const siteUrl = 'https://ingrelytiq.netlify.app';
 const siteDescription =
   'IngrelytIQ helps consumers review packaged-food ingredients, allergens, and nutrition reported in Open Food Facts, with health context linked to public guidance.';
 
