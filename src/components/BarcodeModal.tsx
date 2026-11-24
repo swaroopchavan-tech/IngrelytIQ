@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { BrowserMultiFormatReader } from '@zxing/browser';
+import { Result, DecodeHintType, BarcodeFormat } from '@zxing/library';
 import {
   CameraIcon,
   BarcodeIcon,
@@ -10,13 +12,12 @@ import {
   LoaderIcon,
   ExternalLinkIcon,
 } from './Icons';
-import { lookupBarcode, normalizeBarcode, OffProduct } from '@/lib/open-food-facts';
+import { lookupBarcode, OffProduct } from '@/lib/open-food-facts';
 
 interface BarcodeModalProps {
   isOpen: boolean;
   onClose: () => void;
   onProductFound: (product: OffProduct) => void;
-  initialMode?: 'camera' | 'manual';
 }
 
 type LookupState =
@@ -25,110 +26,216 @@ type LookupState =
   | { type: 'not_found'; message: string }
   | { type: 'error'; message: string };
 
-export default function BarcodeModal({
-  isOpen,
-  onClose,
-  onProductFound,
-  initialMode = 'camera',
-}: BarcodeModalProps) {
-  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
-  const [scanMode, setScanMode] = useState<'camera' | 'manual'>(initialMode);
+type CameraState =
+  | { type: 'idle' }
+  | { type: 'starting' }
+  | { type: 'active' }
+  | { type: 'denied'; message: string }
+  | { type: 'no_camera'; message: string }
+  | { type: 'error'; message: string };
+
+export default function BarcodeModal({ isOpen, onClose, onProductFound }: BarcodeModalProps) {
+  const [scanMode, setScanMode] = useState<'camera' | 'manual'>('manual');
   const [manualCode, setManualCode] = useState('');
-  const [manualError, setManualError] = useState<string | null>(null);
   const [lookup, setLookup] = useState<LookupState>({ type: 'idle' });
+  const [cameraState, setCameraState] = useState<CameraState>({ type: 'idle' });
   const [scannedCode, setScannedCode] = useState<string | null>(null);
 
-  if (prevIsOpen !== isOpen) {
-    setPrevIsOpen(isOpen);
-    if (isOpen) {
-      setScanMode(initialMode || 'camera');
-      setManualError(null);
-      setLookup({ type: 'idle' });
-      setScannedCode(null);
-    }
-  }
-
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const readerRef = useRef<BrowserMultiFormatReader | null>(null);
+  const controlsRef = useRef<{ stop: () => void } | null>(null);
   const lookupInProgress = useRef(false);
-  const lookupAttempt = useRef(0);
-  const callbacks = useRef({ onClose, onProductFound });
+  const lastScannedCode = useRef<string>('');
+  const lastScanTime = useRef<number>(0);
 
-  useEffect(() => {
-    callbacks.current = { onClose, onProductFound };
-  }, [onClose, onProductFound]);
-
-  const closeModal = useCallback(() => {
-    lookupAttempt.current += 1;
-    lookupInProgress.current = false;
-    setLookup({ type: 'idle' });
-    setScannedCode(null);
-    setManualCode('');
-    setManualError(null);
-    callbacks.current.onClose();
+  const stopCamera = useCallback(() => {
+    if (controlsRef.current) {
+      try { controlsRef.current.stop(); } catch { /* already stopped */ }
+      controlsRef.current = null;
+    }
+    if (readerRef.current) {
+      readerRef.current = null;
+    }
+    setCameraState({ type: 'idle' });
   }, []);
 
   const performLookup = useCallback(async (code: string) => {
+    // Prevent duplicate scans of the same barcode within 5 seconds
+    const now = Date.now();
     if (lookupInProgress.current) return;
-    const attempt = ++lookupAttempt.current;
+    if (lastScannedCode.current === code && now - lastScanTime.current < 5000) return;
+    lastScannedCode.current = code;
+    lastScanTime.current = now;
     lookupInProgress.current = true;
     setLookup({ type: 'loading' });
     setScannedCode(code);
 
+    const result = await lookupBarcode(code);
+    if (result.status === 'found' && result.product) {
+      setLookup({ type: 'idle' });
+      onProductFound(result.product);
+      onClose();
+    } else if (result.status === 'not_found') {
+      setLookup({ type: 'not_found', message: result.message || `No product found for barcode ${code}.` });
+    } else {
+      setLookup({ type: 'error', message: result.message || 'An error occurred while looking up the barcode.' });
+    }
+    lookupInProgress.current = false;
+  }, [onClose, onProductFound]);
+
+  function createReader(): BrowserMultiFormatReader {
+    const hints = new Map();
+    // Only try the barcode formats common on Indian packaged food —
+    // this dramatically improves detection speed and reliability
+    hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+      BarcodeFormat.EAN_13,
+      BarcodeFormat.EAN_8,
+      BarcodeFormat.UPC_A,
+      BarcodeFormat.UPC_E,
+      BarcodeFormat.UPC_EAN_EXTENSION,
+    ]);
+    hints.set(DecodeHintType.TRY_HARDER, true);
+    const reader = new BrowserMultiFormatReader(hints, {
+      delayBetweenScanAttempts: 200,
+      delayBetweenScanSuccess: 500,
+    });
+    return reader;
+  }
+
+  const startCamera = useCallback(async () => {
+    setCameraState({ type: 'starting' });
+    setScannedCode(null);
+    setLookup({ type: 'idle' });
+
     try {
-      const result = await lookupBarcode(code);
-      if (attempt !== lookupAttempt.current) return;
-      if (result.status === 'found' && result.product) {
-        callbacks.current.onProductFound(result.product);
-        closeModal();
-      } else if (result.status === 'not_found') {
-        setLookup({
-          type: 'not_found',
-          message: result.message || `No product found for barcode ${code}.`,
-        });
-      } else {
-        setLookup({
-          type: 'error',
-          message: result.message || 'An error occurred while looking up the barcode.',
-        });
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setCameraState({ type: 'no_camera', message: 'Camera access is not supported by this browser or device.' });
+        return;
       }
-    } catch (error) {
-      if (attempt !== lookupAttempt.current) return;
-      const message = error instanceof Error ? error.message : 'Please try again.';
-      setLookup({ type: 'error', message: `Barcode lookup failed: ${message}` });
-    } finally {
-      if (attempt === lookupAttempt.current) {
-        lookupInProgress.current = false;
+
+      // Wait a tick so the video element is definitely mounted in the DOM
+      await new Promise((r) => setTimeout(r, 50));
+
+      const videoEl = videoRef.current;
+      if (!videoEl) {
+        setCameraState({ type: 'error', message: 'Camera element could not be initialized. Please try manual entry.' });
+        return;
+      }
+
+      const reader = createReader();
+      readerRef.current = reader;
+
+      // Prefer the back camera on phones, fall back to any camera on desktop
+      const controls = await reader.decodeFromConstraints(
+        {
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false,
+        },
+        videoEl,
+        (result: Result | undefined, _err: unknown) => {
+          if (result) {
+            const code = result.getText().trim();
+            if (code) {
+              try { controlsRef.current?.stop(); } catch { /* */ }
+              controlsRef.current = null;
+              setScannedCode(code);
+              performLookup(code);
+            }
+          }
+        }
+      );
+
+      controlsRef.current = controls;
+      setCameraState({ type: 'active' });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes('Permission') || msg.includes('NotAllowed') || msg.includes('denied') || msg.includes('PermissionDenied')) {
+        setCameraState({ type: 'denied', message: 'Camera access was denied. Please allow camera permission in your browser settings and try again.' });
+      } else if (msg.includes('NotFound') || msg.includes('DevicesNotFound') || msg.includes('no camera') || msg.includes('No video input') || msg.includes('OverconstrainedError')) {
+        // OverconstrainedError = back camera not available; retry with any camera
+        try {
+          const videoEl = videoRef.current;
+          if (!videoEl) throw new Error('No video element');
+          const reader = readerRef.current || createReader();
+          readerRef.current = reader;
+          const controls = await reader.decodeFromConstraints(
+            { video: true, audio: false },
+            videoEl,
+            (result: Result | undefined, _err: unknown) => {
+              if (result) {
+                const code = result.getText().trim();
+                if (code) {
+                  try { controlsRef.current?.stop(); } catch { /* */ }
+                  controlsRef.current = null;
+                  setScannedCode(code);
+                  performLookup(code);
+                }
+              }
+            }
+          );
+          controlsRef.current = controls;
+          setCameraState({ type: 'active' });
+          return;
+        } catch (retryErr) {
+          const retryMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
+          if (retryMsg.includes('NotFound') || retryMsg.includes('DevicesNotFound') || retryMsg.includes('No video input')) {
+            setCameraState({ type: 'no_camera', message: 'No camera was found on this device. You can still enter the barcode manually.' });
+          } else {
+            setCameraState({ type: 'error', message: `Could not start the camera: ${retryMsg}` });
+          }
+          return;
+        }
+      } else {
+        setCameraState({ type: 'error', message: `Could not start the camera: ${msg}` });
       }
     }
-  }, [closeModal]);
+  }, [performLookup]);
+
+  // Clean up camera when modal closes
+  useEffect(() => {
+    if (!isOpen) {
+      stopCamera();
+      setLookup({ type: 'idle' });
+      setScannedCode(null);
+      setManualCode('');
+    }
+  }, [isOpen, stopCamera]);
+
+  // Start camera automatically when switching to camera tab
+  useEffect(() => {
+    if (isOpen && scanMode === 'camera' && cameraState.type === 'idle') {
+      startCamera();
+    }
+    if (scanMode !== 'camera') {
+      stopCamera();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scanMode, isOpen]);
 
   if (!isOpen) return null;
 
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const clean = manualCode.trim().replace(/\s/g, '');
-    const validation = normalizeBarcode(clean);
-    if ('error' in validation) {
-      setManualError(validation.error);
-      return;
-    }
-    setManualError(null);
-    performLookup(validation.barcode);
+    if (!clean) return;
+    performLookup(clean);
   };
 
   const handleReset = () => {
-    lookupAttempt.current += 1;
-    lookupInProgress.current = false;
     setLookup({ type: 'idle' });
     setScannedCode(null);
-    setManualError(null);
+    if (scanMode === 'camera' && cameraState.type !== 'active') {
+      startCamera();
+    } else if (scanMode === 'camera' && cameraState.type === 'active') {
+      // restart camera for next scan
+      stopCamera();
+      setTimeout(() => startCamera(), 100);
+    }
   };
 
   const switchMode = (mode: 'camera' | 'manual') => {
-    lookupAttempt.current += 1;
-    lookupInProgress.current = false;
     setLookup({ type: 'idle' });
     setScannedCode(null);
-    setManualError(null);
     setScanMode(mode);
   };
 
@@ -142,13 +249,13 @@ export default function BarcodeModal({
               <CameraIcon className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-extrabold text-slate-900 text-lg">Product Barcode Lookup</h3>
-              <p className="text-xs text-slate-500">Enter a barcode to look up a product via Open Food Facts</p>
+              <h3 className="font-extrabold text-slate-900 text-lg">Product Barcode Scanner</h3>
+              <p className="text-xs text-slate-500">Scan or enter a barcode to look up via Open Food Facts</p>
             </div>
           </div>
           <button
             type="button"
-            onClick={closeModal}
+            onClick={onClose}
             className="w-8 h-8 rounded-full bg-slate-200/70 hover:bg-slate-300 flex items-center justify-center text-slate-700 transition-colors"
           >
             <XIcon className="w-4 h-4" />
@@ -165,7 +272,7 @@ export default function BarcodeModal({
             }`}
           >
             <CameraIcon className="w-4 h-4" />
-            <span>Camera · Coming Soon</span>
+            <span>Camera Scan</span>
           </button>
           <button
             type="button"
@@ -194,7 +301,7 @@ export default function BarcodeModal({
               {lookup.type === 'loading' && (
                 <div className="flex flex-col items-center justify-center py-12 space-y-3">
                   <LoaderIcon className="w-8 h-8 text-emerald-600" />
-                  <p className="text-sm font-semibold text-slate-600">Looking up product...</p>
+                  <p className="text-sm font-semibold text-slate-600">Looking up product on Open Food Facts...</p>
                 </div>
               )}
 
@@ -242,29 +349,132 @@ export default function BarcodeModal({
                 </div>
               )}
             </div>
-          ) : scanMode === 'camera' ? (
-            <div className="flex flex-col items-center py-5 text-center">
-              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
-                <CameraIcon className="h-7 w-7" />
-              </div>
-              <span className="mb-2 rounded-full border border-teal-100 bg-teal-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-teal-800">
-                Camera · Coming Soon
-              </span>
-              <h4 className="mt-2 text-lg font-extrabold text-slate-900">Camera scanning coming soon</h4>
-              <p className="mt-2 max-w-sm text-sm leading-6 text-slate-600">
-                Camera barcode scanning is being improved. You can still find products by entering their barcode manually.
-              </p>
-              <button
-                type="button"
-                onClick={() => switchMode('manual')}
-                className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-emerald-700/15 transition-colors hover:from-emerald-700 hover:to-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:w-auto"
-              >
-                <BarcodeIcon className="h-4 w-4" />
-                Enter Barcode Manually
-              </button>
-            </div>
           ) : (
-            <form onSubmit={handleManualSubmit} className="space-y-4">
+            <>
+              {scanMode === 'camera' ? (
+                <div className="space-y-4">
+                  {/* Camera viewport — video element is ALWAYS mounted so ZXing can attach.
+                      Status overlays are rendered on top when camera is not active. */}
+                  <div className="relative aspect-4/3 w-full bg-slate-950 rounded-2xl overflow-hidden border-2 border-slate-800">
+                    <video
+                      ref={videoRef}
+                      className="w-full h-full object-cover"
+                      muted
+                      autoPlay
+                      playsInline
+                      preload="auto"
+                    />
+
+                    {/* Viewfinder overlay (only when active) */}
+                    {cameraState.type === 'active' && (
+                      <>
+                        <div className="absolute inset-8 border-2 border-emerald-400/80 rounded-xl pointer-events-none">
+                          <div className="w-full h-0.5 bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_8px_#34d399] animate-[bounce_2.5s_infinite]" />
+                        </div>
+                        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-slate-900/80 rounded-full px-3 py-1">
+                          <p className="text-[11px] font-semibold text-emerald-300">Point at a barcode to scan automatically</p>
+                        </div>
+                      </>
+                    )}
+
+                    {/* Starting overlay */}
+                    {cameraState.type === 'starting' && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center space-y-3 bg-slate-950">
+                        <LoaderIcon className="w-8 h-8 text-emerald-400" />
+                        <p className="text-xs font-semibold text-slate-300">Starting camera...</p>
+                      </div>
+                    )}
+
+                    {/* Denied overlay */}
+                    {cameraState.type === 'denied' && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center space-y-3 bg-rose-50">
+                        <div className="w-12 h-12 rounded-full bg-rose-100 flex items-center justify-center">
+                          <AlertCircleIcon className="w-6 h-6 text-rose-600" />
+                        </div>
+                        <p className="text-sm font-bold text-rose-900">Camera Access Denied</p>
+                        <p className="text-xs text-rose-700 leading-relaxed max-w-xs">{cameraState.message}</p>
+                        <button
+                          type="button"
+                          onClick={startCamera}
+                          className="mt-1 px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 transition-colors"
+                        >
+                          Try Again
+                        </button>
+                      </div>
+                    )}
+
+                    {/* No camera overlay */}
+                    {cameraState.type === 'no_camera' && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center space-y-3 bg-amber-50">
+                        <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center">
+                          <AlertTriangleIcon className="w-6 h-6 text-amber-600" />
+                        </div>
+                        <p className="text-sm font-bold text-amber-900">No Camera Available</p>
+                        <p className="text-xs text-amber-700 leading-relaxed max-w-xs">{cameraState.message}</p>
+                        <button
+                          type="button"
+                          onClick={() => switchMode('manual')}
+                          className="mt-1 px-4 py-2 rounded-xl text-xs font-bold text-amber-900 bg-amber-200 hover:bg-amber-300 transition-colors"
+                        >
+                          Enter Barcode Manually
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Error overlay */}
+                    {cameraState.type === 'error' && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center space-y-3 bg-rose-50">
+                        <div className="w-12 h-12 rounded-full bg-rose-100 flex items-center justify-center">
+                          <AlertCircleIcon className="w-6 h-6 text-rose-600" />
+                        </div>
+                        <p className="text-sm font-bold text-rose-900">Camera Error</p>
+                        <p className="text-xs text-rose-700 leading-relaxed max-w-xs">{cameraState.message}</p>
+                        <button
+                          type="button"
+                          onClick={startCamera}
+                          className="mt-1 px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 transition-colors"
+                        >
+                          Try Again
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Idle overlay */}
+                    {cameraState.type === 'idle' && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center space-y-3 bg-slate-100">
+                        <CameraIcon className="w-8 h-8 text-slate-400" />
+                        <p className="text-xs text-slate-500">Camera is off.</p>
+                        <button
+                          type="button"
+                          onClick={startCamera}
+                          className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors"
+                        >
+                          Start Camera
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {cameraState.type === 'active' && (
+                    <button
+                      type="button"
+                      onClick={stopCamera}
+                      className="w-full py-2.5 rounded-xl font-bold text-xs text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors"
+                    >
+                      Stop Camera
+                    </button>
+                  )}
+
+                  <div className="flex items-start gap-2 p-3 rounded-xl bg-slate-50 border border-slate-100">
+                    <ExternalLinkIcon className="w-3.5 h-3.5 text-slate-400 flex-shrink-0 mt-0.5" />
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      Product data is sourced from <strong>Open Food Facts</strong>, a free, community-maintained food database. Some products or details may be incomplete or missing.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                /* Manual Barcode Form */
+                <form onSubmit={handleManualSubmit} className="space-y-4">
                   <div>
                     <label
                       htmlFor="manual-barcode"
@@ -278,40 +488,23 @@ export default function BarcodeModal({
                         id="manual-barcode"
                         type="text"
                         inputMode="numeric"
-                        maxLength={14}
                         value={manualCode}
-                        onChange={(e) => {
-                          setManualCode(e.target.value.replace(/[^0-9]/g, ''));
-                          setManualError(null);
-                        }}
+                        onChange={(e) => setManualCode(e.target.value.replace(/[^0-9]/g, ''))}
                         placeholder="e.g. 8901030383838"
-                        className={`w-full pl-11 pr-4 py-3 rounded-xl border font-mono text-base focus:outline-none focus:ring-2 ${
-                          manualError
-                            ? 'border-rose-300 focus:ring-rose-500'
-                            : 'border-slate-200 focus:ring-emerald-500'
-                        }`}
+                        className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 font-mono text-base focus:outline-none focus:ring-2 focus:ring-emerald-500"
                         autoFocus
                       />
                     </div>
-                    {manualError ? (
-                      <p className="text-xs text-rose-600 font-semibold mt-1.5 flex items-center gap-1.5">
-                        <AlertCircleIcon className="w-3.5 h-3.5 flex-shrink-0" />
-                        <span>{manualError}</span>
-                      </p>
-                    ) : (
-                      <p className="text-[11px] text-slate-500 mt-1.5">
-                        Enter any EAN-13, EAN-8, UPC-A, or UPC-E barcode. Indian products typically start with <strong>890</strong>.
-                      </p>
-                    )}
+                    <p className="text-[11px] text-slate-500 mt-1.5">
+                      Enter any EAN-13 or EAN-8 barcode. Indian products typically start with <strong>890</strong>.
+                    </p>
                   </div>
 
                   <button
                     type="submit"
-                    title="Scan or look up barcode"
-                    className="w-full py-3.5 rounded-xl font-bold text-sm text-white bg-emerald-600 hover:bg-emerald-700 transition-colors shadow-md shadow-emerald-700/20 flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-3.5 rounded-xl font-bold text-sm text-white bg-emerald-600 hover:bg-emerald-700 transition-colors shadow-md shadow-emerald-700/20"
                   >
-                    <BarcodeIcon className="w-4 h-4" />
-                    <span>Scan Barcode</span>
+                    Look Up on Open Food Facts
                   </button>
 
                   <div className="flex items-start gap-2 p-3 rounded-xl bg-slate-50 border border-slate-100">
@@ -320,7 +513,9 @@ export default function BarcodeModal({
                       Product data is sourced from <strong>Open Food Facts</strong>, a free, community-maintained food database. Some products or details may be incomplete or missing.
                     </p>
                   </div>
-            </form>
+                </form>
+              )}
+            </>
           )}
         </div>
       </div>

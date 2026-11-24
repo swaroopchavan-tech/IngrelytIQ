@@ -534,8 +534,8 @@ export default function ProductResultCard({ view, footer }: ProductResultCardPro
             </div>
 
             <div className="p-4 rounded-2xl bg-slate-100/80 text-xs text-slate-600">
-              <span className="font-bold text-slate-800 block mb-1">FoodIQ Transparency Philosophy:</span>
-              FoodIQ is an educational, consumer-first initiative. We do not provide subjective reviews or accept promotional placement. Figures shown are taken from the product data and are not independently verified.
+              <span className="font-bold text-slate-800 block mb-1">IngrelytIQ Transparency Philosophy:</span>
+              IngrelytIQ is an educational, consumer-first initiative. We do not provide subjective reviews or accept promotional placement. Figures shown are taken from the product data and are not independently verified.
             </div>
           </div>
         )}

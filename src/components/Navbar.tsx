@@ -20,17 +20,17 @@ export default function Navbar({ onOpenScanner }: NavbarProps) {
           <div className="flex items-center space-x-3">
             <a href="#" className="flex items-center gap-2.5 group">
               <Image
-                src="/foodiq-logo.png"
-                alt="FoodIQ green apple checkmark logo"
+                src="/ingrelytiq-logo.png"
+                alt="IngrelytIQ green apple logo"
                 width={64}
                 height={43}
-                className="w-14 h-10 rounded-xl object-cover shadow-md shadow-emerald-700/20 transition-transform group-hover:scale-105"
+                className="w-14 h-10 rounded-xl object-contain shadow-md shadow-emerald-700/20 transition-transform group-hover:scale-105"
                 priority
               />
               <div className="flex flex-col">
                 <div className="flex items-center gap-1.5">
                   <span className="font-extrabold text-2xl tracking-tight text-slate-900 group-hover:text-emerald-800 transition-colors">
-                    Food<span className="text-emerald-600">IQ</span>
+                    Ingrelyt<span className="text-emerald-600">IQ</span>
                   </span>
                   <span className="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200 rounded">
                     India

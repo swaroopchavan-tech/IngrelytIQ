@@ -9,7 +9,7 @@ const freeFeatures = [
   { title: 'Essential allergen information', description: 'See declared allergen details.', status: 'available' },
   { title: 'Basic health insights', description: 'Understand evidence-informed, label-based nutrition signals.', status: 'available' },
   { title: 'Compare 2 products', description: 'Review two products side by side.', status: 'available' },
-  { title: 'Basic product alternatives', description: 'Planned; not available yet.', status: 'coming' },
+  { title: 'Basic product alternatives', description: 'Compare same-category products when enough nutrition data is reported.', status: 'available' },
   { title: 'Source transparency', description: 'See when product data comes from Open Food Facts.', status: 'available' },
 ];
 
@@ -59,13 +59,13 @@ export default function FreemiumRoadmap() {
         <div className="mx-auto mb-12 max-w-3xl text-center md:mb-14">
           <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-teal-200 bg-white px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-teal-800 shadow-sm">
             <SparklesIcon className="h-4 w-4 text-teal-600" />
-            FoodIQ plans
+            IngrelytIQ plans
           </div>
           <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
             Clear food insights, with safety for everyone.
           </h2>
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
-            Start with the essentials for free. FoodIQ Plus is planned for deeper product intelligence, while core safety information stays open to all.
+            Start with the essentials for free. IngrelytIQ Plus is planned for deeper product intelligence, while core safety information stays open to all.
           </p>
         </div>
 
@@ -76,7 +76,7 @@ export default function FreemiumRoadmap() {
                 <span className="mb-3 inline-flex rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
                   Available now
                 </span>
-                <h3 className="text-2xl font-extrabold tracking-tight text-slate-900">FoodIQ Free</h3>
+                <h3 className="text-2xl font-extrabold tracking-tight text-slate-900">IngrelytIQ Free</h3>
                 <p className="mt-1 text-sm text-slate-600">Everyday product and label transparency.</p>
               </div>
               <div className="text-right">
@@ -115,7 +115,7 @@ export default function FreemiumRoadmap() {
               href="#product-preview"
               className="mt-8 block rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3.5 text-center text-sm font-bold text-emerald-900 transition-colors hover:bg-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
-              Explore FoodIQ Free
+              Explore IngrelytIQ Free
             </a>
           </article>
 
@@ -127,7 +127,7 @@ export default function FreemiumRoadmap() {
                   <SparklesIcon className="h-3.5 w-3.5" />
                   Coming soon
                 </span>
-                <h3 className="text-2xl font-extrabold tracking-tight text-slate-900">FoodIQ Plus</h3>
+                <h3 className="text-2xl font-extrabold tracking-tight text-slate-900">IngrelytIQ Plus</h3>
                 <p className="mt-1 text-sm text-slate-600">More context for confident comparisons.</p>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-right">
@@ -155,7 +155,7 @@ export default function FreemiumRoadmap() {
             </ul>
 
             <div className="mt-8 rounded-xl bg-slate-900 px-4 py-3.5 text-center text-sm font-bold text-white">
-              FoodIQ Plus · Coming soon
+              IngrelytIQ Plus · Coming soon
             </div>
             <p className="mt-3 text-center text-xs leading-5 text-slate-500">
               Independent product analysis. Advertisers will not influence recommendations.

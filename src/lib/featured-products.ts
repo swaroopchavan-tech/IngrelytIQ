@@ -1,15 +1,45 @@
-import type { OffProduct } from './open-food-facts';
+import { lookupBarcode, type OffLookupResult, type OffProduct } from './open-food-facts';
 
 export const FEATURED_BRANDS = [
-  { id: 'coca-cola', name: 'Coca-Cola – Original', barcode: '5449000000996' },
-  { id: 'oreo', name: 'Oreo – Original', barcode: '7622202225512' },
+  {
+    id: 'coca-cola',
+    name: 'Coca-Cola',
+    tags: ['coca-cola'],
+    productName: 'Coca-Cola Zero Sugar',
+    variant: 'Zero Sugar',
+    barcode: '5449000214799',
+    imageUrl: 'https://images.openfoodfacts.org/images/products/544/900/021/4799/front_en.363.400.jpg',
+  },
+  {
+    id: 'oreo',
+    name: 'Oreo',
+    tags: ['oreo'],
+    productName: 'Oreo',
+    variant: 'Original vanilla-cream biscuits',
+    barcode: '7622300744663',
+    imageUrl: 'https://images.openfoodfacts.org/images/products/762/230/074/4663/front_it.241.400.jpg',
+  },
+  {
+    id: 'red-bull',
+    name: 'Red Bull',
+    tags: ['red-bull'],
+    productName: 'Red Bull Energy Drink',
+    variant: 'Energy Drink',
+    barcode: '9002490100070',
+    imageUrl: 'https://images.openfoodfacts.org/images/products/900/249/010/0070/front_en.245.400.jpg',
+  },
   {
     id: 'lays',
-    name: "Lay's – American Style Cream & Onion (India)",
-    barcode: '8901491502030',
+    name: "Lay's",
+    tags: ['lays', 'lay-s'],
+    productName: "Lay's French Natural-Flavour Potato Chips",
+    variant: 'Paysanne Nature · 155 g',
+    barcode: '3168930168133',
+    imageUrl: 'https://images.openfoodfacts.org/images/products/316/893/016/8133/front_fr.40.400.jpg',
   },
-  { id: 'red-bull', name: 'Red Bull – Original', barcode: '90162602' },
 ] as const;
+
+export type FeaturedProductPresentation = (typeof FEATURED_BRANDS)[number];
 
 export interface FeaturedProduct {
   id: (typeof FEATURED_BRANDS)[number]['id'];
@@ -19,50 +49,61 @@ export interface FeaturedProduct {
 
 export interface FeaturedProductRecord {
   product: OffProduct;
-  countriesTags: string[];
+  brandTags: string[];
 }
 
-function normalize(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-}
+const FEATURED_LOOKUP_CACHE_MS = 5 * 60 * 1000;
+const featuredLookupCache = new Map<string, { result: OffLookupResult; expiresAt: number }>();
+const featuredLookupsInFlight = new Map<string, Promise<OffLookupResult>>();
 
-function matchesRequestedVariant(
-  id: FeaturedProduct['id'],
-  record: FeaturedProductRecord,
-): boolean {
-  const name = normalize(record.product.name);
-  const brand = normalize(record.product.brand);
-
-  switch (id) {
-    case 'coca-cola':
-      return name.includes('coca cola') && brand.includes('coca cola') &&
-        !/\b(zero|diet|sugar free|light|cherry|vanilla)\b/.test(name);
-    case 'oreo':
-      return name.includes('oreo') && name.includes('original');
-    case 'lays':
-      return brand.includes('lay s') &&
-        name.includes('american style') &&
-        name.includes('cream') &&
-        name.includes('onion') &&
-        record.countriesTags.some((tag) => normalize(tag.replace(/^en:/, '')) === 'india');
-    case 'red-bull':
-      return brand.includes('red bull') && name.includes('energy drink') &&
-        !/\b(zero|sugar free|sugarfree|light|watermelon|tropical)\b/.test(name);
+export function lookupFeaturedProduct(
+  barcode: string,
+  options: { forceRefresh?: boolean; signal?: AbortSignal } = {},
+): Promise<OffLookupResult> {
+  const cached = featuredLookupCache.get(barcode);
+  if (!options.forceRefresh && cached && cached.expiresAt > Date.now()) {
+    return Promise.resolve(cached.result);
   }
+
+  const inFlight = featuredLookupsInFlight.get(barcode);
+  if (!options.forceRefresh && inFlight) return inFlight;
+
+  if (options.forceRefresh) featuredLookupCache.delete(barcode);
+  const request = lookupBarcode(barcode, options.signal).then((result) => {
+    if (result.status === 'found' || result.status === 'not_found') {
+      featuredLookupCache.set(barcode, { result, expiresAt: Date.now() + FEATURED_LOOKUP_CACHE_MS });
+    }
+    return result;
+  }).finally(() => {
+    if (featuredLookupsInFlight.get(barcode) === request) {
+      featuredLookupsInFlight.delete(barcode);
+    }
+  });
+
+  featuredLookupsInFlight.set(barcode, request);
+  return request;
+}
+
+function normalizedTags(tags: string[]): string[] {
+  return tags.map((tag) => tag.toLowerCase().replace(/^\w{2}:/, '').replace(/_/g, '-').trim());
 }
 
 export function selectFeaturedProducts(records: FeaturedProductRecord[]): FeaturedProduct[] {
-  return FEATURED_BRANDS.map((featured) => {
-    const record = records.find((candidate) =>
-      candidate.product.barcode === featured.barcode &&
-      Boolean(candidate.product.imageUrl) &&
-      matchesRequestedVariant(featured.id, candidate),
-    );
+  return FEATURED_BRANDS.map((brand) => {
+    const candidates = records
+      .filter((record) => normalizedTags(record.brandTags).some((tag) => (brand.tags as readonly string[]).includes(tag)))
+      .map((record) => record.product)
+      .filter((product) =>
+        product.name !== 'Unknown Product' &&
+        /^\d{8,14}$/.test(product.barcode) &&
+        Boolean(product.imageUrls?.length || product.imageUrl || product.imageSmallUrl),
+      )
+      .sort((left, right) => (right.scans ?? 0) - (left.scans ?? 0));
 
     return {
-      id: featured.id,
-      brandName: featured.name,
-      product: record?.product ?? null,
+      id: brand.id,
+      brandName: brand.name,
+      product: candidates[0] ?? null,
     };
   });
 }

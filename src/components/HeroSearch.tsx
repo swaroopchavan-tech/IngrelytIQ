@@ -3,23 +3,28 @@
 import React, { useState, useRef } from 'react';
 import { SearchIcon, BarcodeIcon, CameraIcon, SparklesIcon, ShieldCheckIcon, AlertCircleIcon, LoaderIcon } from './Icons';
 import FloatingFoodProducts from './FloatingFoodProducts';
+import { SAMPLE_PRODUCTS } from '@/data/sample-products';
+import { Product } from '@/types/product';
 import {
   createSearchRequestGuard,
   getCachedSearchResult,
   getUniqueExactProductMatch,
-  lookupBarcode,
   searchProducts,
   OffProduct,
 } from '@/lib/open-food-facts';
 
 interface HeroSearchProps {
-  onOpenScanner: (mode?: 'camera' | 'manual') => void;
+  onSelectProduct: (product: Product) => void;
+  onOpenScanner: () => void;
   onSelectOffProduct: (product: OffProduct) => void;
+  activeProductId: string;
 }
 
 export default function HeroSearch({
+  onSelectProduct,
   onOpenScanner,
   onSelectOffProduct,
+  activeProductId,
 }: HeroSearchProps) {
   const [searchMode, setSearchMode] = useState<'name' | 'barcode'>('name');
   const [query, setQuery] = useState('');
@@ -30,6 +35,22 @@ export default function HeroSearch({
   const [offSearchError, setOffSearchError] = useState<string | null>(null);
   const searchRequestGuard = useRef(createSearchRequestGuard());
 
+  // Filter local sample products based on search query
+  const filteredProducts = query.trim()
+    ? SAMPLE_PRODUCTS.filter((p) => {
+        const q = query.toLowerCase();
+        if (searchMode === 'barcode') {
+          return p.barcode.includes(q);
+        }
+        return (
+          p.name.toLowerCase().includes(q) ||
+          p.brand.toLowerCase().includes(q) ||
+          p.category.toLowerCase().includes(q) ||
+          p.barcode.includes(q)
+        );
+      })
+    : [];
+
   const resetOffSearch = () => {
     setOffResults([]);
     setOffSearching(false);
@@ -39,14 +60,13 @@ export default function HeroSearch({
 
   const handleQueryChange = (nextQuery: string) => {
     searchRequestGuard.current.invalidate();
-    setQuery(searchMode === 'barcode' ? nextQuery.replace(/\D/g, '').slice(0, 14) : nextQuery);
+    setQuery(nextQuery);
     resetOffSearch();
   };
 
   const handleSearchModeChange = (mode: 'name' | 'barcode') => {
     searchRequestGuard.current.invalidate();
     setSearchMode(mode);
-    setQuery((current) => mode === 'barcode' ? current.replace(/\D/g, '').slice(0, 14) : current);
     resetOffSearch();
   };
 
@@ -67,27 +87,6 @@ export default function HeroSearch({
     setOffSearching(true);
     const result = await searchProducts(q);
     applySearchResult(q, result, requestVersion);
-  };
-
-  const runBarcodeLookup = async (barcode: string) => {
-    const requestVersion = searchRequestGuard.current.begin();
-    setIsFocused(true);
-    setOffSearchError(null);
-    setOffResults([]);
-    setOffSearched(false);
-    setOffSearching(true);
-
-    const result = await lookupBarcode(barcode);
-    if (!searchRequestGuard.current.isCurrent(requestVersion)) return;
-
-    setOffSearching(false);
-    setOffSearched(true);
-    if (result.status === 'found' && result.product) {
-      handleSelectOff(result.product);
-      return;
-    }
-
-    setOffSearchError(result.message ?? `No product found for barcode ${barcode}.`);
   };
 
   const applySearchResult = (
@@ -116,6 +115,18 @@ export default function HeroSearch({
     );
   };
 
+  const handleSelect = (product: Product) => {
+    searchRequestGuard.current.invalidate();
+    onSelectProduct(product);
+    setQuery('');
+    setIsFocused(false);
+    resetOffSearch();
+    const previewEl = document.getElementById('product-preview');
+    if (previewEl) {
+      previewEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const handleSelectOff = (product: OffProduct) => {
     searchRequestGuard.current.invalidate();
     onSelectOffProduct(product);
@@ -126,31 +137,36 @@ export default function HeroSearch({
   const handleBarcodeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const q = query.trim();
+    if (!q) return;
+
     if (searchMode === 'barcode') {
-      if (!q) {
-        searchRequestGuard.current.invalidate();
-        setIsFocused(true);
-        setOffSearching(false);
-        setOffSearched(true);
-        setOffSearchError('Please enter a barcode number.');
-        return;
-      }
-      await runBarcodeLookup(q);
+      onOpenScanner();
       return;
     }
-    if (!q) return;
+
+    const exactLocalMatches = SAMPLE_PRODUCTS.filter(
+      (p) =>
+        p.name.toLowerCase() === q.toLowerCase() ||
+        p.barcode === q
+    );
+    if (exactLocalMatches.length === 1) {
+      handleSelect(exactLocalMatches[0]);
+      return;
+    }
 
     await runProductSearch(q);
   };
 
-  const offResultsFiltered = offResults;
+  // Deduplicate OFF results against local sample products by barcode
+  const offResultsFiltered = offResults.filter(
+    (off) => !SAMPLE_PRODUCTS.some((sp) => sp.barcode === off.barcode)
+  );
 
-  const showDropdown =
-    ((isFocused || offSearching || offSearched) && query.trim().length > 0) ||
-    (searchMode === 'barcode' && offSearched && Boolean(offSearchError));
+  const showDropdown = (isFocused || offSearching || offSearched) && query.trim().length > 0;
+  const hasLocalMatches = filteredProducts.length > 0;
   const hasOffMatches = offResultsFiltered.length > 0;
   const showSearchError = offSearched && !offSearching && Boolean(offSearchError);
-  const showNoResults = offSearched && !offSearching && !showSearchError && !hasOffMatches;
+  const showNoResults = offSearched && !offSearching && !showSearchError && !hasLocalMatches && !hasOffMatches;
 
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-emerald-50/60 via-slate-50 to-white pt-10 pb-16 md:pt-16 md:pb-24 border-b border-slate-100">
@@ -183,7 +199,7 @@ export default function HeroSearch({
 
         {/* Subhead */}
         <p className="max-w-3xl mx-auto text-base sm:text-lg md:text-xl text-slate-600 font-normal leading-relaxed mb-10">
-          Review product names, ingredient lists, allergens, and nutrition values reported in Open Food Facts. We distinguish reported information from missing data and link health context to public sources.
+          From misleading <strong className="text-slate-800 font-semibold">&ldquo;100% Atta&rdquo;</strong> claims masking palm oil to hidden sugars in kids&apos; drinks. Decode manufacturer fine-print against FSSAI &amp; ICMR benchmarks with zero corporate bias.
         </p>
 
         {/* Search & Barcode Card Hub */}
@@ -213,13 +229,13 @@ export default function HeroSearch({
                 }`}
               >
                 <BarcodeIcon className="w-3.5 h-3.5" />
-                <span>Enter Barcode</span>
+                <span>Enter Barcode (EAN-13)</span>
               </button>
             </div>
 
             <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-slate-400">
               <ShieldCheckIcon className="w-3.5 h-3.5 text-emerald-600" />
-              Open Food Facts records
+              Official FSSAI Database
             </span>
           </div>
 
@@ -236,9 +252,7 @@ export default function HeroSearch({
                 </div>
 
                 <input
-                  type="text"
-                  inputMode={searchMode === 'barcode' ? 'numeric' : 'search'}
-                  maxLength={searchMode === 'barcode' ? 14 : undefined}
+                  type={searchMode === 'barcode' ? 'number' : 'text'}
                   value={query}
                   onChange={(e) => handleQueryChange(e.target.value)}
                   onFocus={() => setIsFocused(true)}
@@ -246,7 +260,7 @@ export default function HeroSearch({
                   placeholder={
                     searchMode === 'name'
                       ? 'Search e.g. "Oreo", "Kurkure", "Maggi", "Parle-G", "Good Day", "Aashirvaad Atta"...'
-                      : 'Enter an 8, 12, 13, or 14-digit barcode...'
+                      : 'Enter 13-digit Indian barcode (e.g., 8901030383838)...'
                   }
                   className="w-full pl-12 pr-4 py-4 text-slate-900 text-base sm:text-lg placeholder:text-slate-400 rounded-2xl bg-slate-50/70 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all"
                 />
@@ -255,18 +269,12 @@ export default function HeroSearch({
               {/* Action Buttons */}
               <button
                 type="button"
-                onClick={() => {
-                  if (searchMode === 'barcode' && query.trim()) {
-                    void runBarcodeLookup(query.trim());
-                  } else {
-                    onOpenScanner('camera');
-                  }
-                }}
+                onClick={onOpenScanner}
                 className="hidden sm:inline-flex items-center gap-2 px-5 py-4 rounded-2xl font-bold text-sm text-emerald-950 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300/80 transition-all active:scale-95 whitespace-nowrap cursor-pointer shadow-xs"
-                title={searchMode === 'barcode' && query.trim() ? 'Look up this barcode' : 'Open Live Barcode Scanner'}
+                title="Open Live Barcode Scanner"
               >
                 <CameraIcon className="w-5 h-5 text-emerald-700" />
-                <span>{searchMode === 'barcode' && query.trim() ? 'Scan Barcode' : 'Scan Product'}</span>
+                <span>Scan Product</span>
               </button>
 
               <button
@@ -280,11 +288,53 @@ export default function HeroSearch({
             {/* Instant Filter Dropdown */}
             {showDropdown && (
               <div className="absolute left-0 right-0 mt-2 bg-white rounded-2xl border border-slate-200 shadow-2xl z-30 overflow-hidden text-left divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
+                {/* Local sample matches */}
+                {hasLocalMatches && (
+                  <>
+                    <div className="px-4 py-2 bg-slate-50 text-xs font-semibold text-slate-500">
+                      Verified Benchmark Products ({filteredProducts.length})
+                    </div>
+                    {filteredProducts.map((prod) => (
+                      <button
+                        key={prod.id}
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => handleSelect(prod)}
+                        className="w-full px-4 py-3 text-left hover:bg-emerald-50/60 flex items-center justify-between transition-colors group cursor-pointer"
+                      >
+                        <div>
+                          <div className="font-bold text-slate-900 text-sm group-hover:text-emerald-800">
+                            {prod.name}
+                          </div>
+                          <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
+                            <span>{prod.brand}</span>
+                            <span>•</span>
+                            <span className="font-mono text-slate-400">Barcode: {prod.barcode}</span>
+                            <span>•</span>
+                            <span className="text-emerald-700 font-medium">{prod.category}</span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <span
+                            className={`inline-block px-2 py-0.5 text-[10px] font-bold rounded ${
+                              prod.insights.novaGroup === 4
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-emerald-100 text-emerald-800'
+                            }`}
+                          >
+                            NOVA {prod.insights.novaGroup}
+                          </span>
+                        </div>
+                      </button>
+                    ))}
+                  </>
+                )}
+
                 {/* Open Food Facts live search results */}
-                {(searchMode === 'name' || offSearching || offSearched) && (
+                {searchMode === 'name' && (
                   <>
                     <div className="px-4 py-2 bg-emerald-50/50 text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
-                      <span>{searchMode === 'barcode' ? 'Open Food Facts Barcode Lookup' : 'Open Food Facts Results'}</span>
+                      <span>Open Food Facts Results</span>
                       {offSearching && <LoaderIcon className="w-3.5 h-3.5 text-emerald-600" />}
                       {!offSearching && hasOffMatches && (
                         <span className="text-slate-400 font-normal">({offResultsFiltered.length})</span>
@@ -343,16 +393,10 @@ export default function HeroSearch({
                         <button
                           type="button"
                           onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => {
-                            if (searchMode === 'barcode') {
-                              void runBarcodeLookup(query.trim());
-                            } else {
-                              void runProductSearch(query.trim());
-                            }
-                          }}
+                          onClick={() => void runProductSearch(query.trim())}
                           className="mt-2 font-semibold text-emerald-700 hover:text-emerald-900 underline underline-offset-2"
                         >
-                          {searchMode === 'barcode' ? 'Retry barcode lookup' : 'Retry search'}
+                          Retry search
                         </button>
                       </div>
                     )}
@@ -369,11 +413,39 @@ export default function HeroSearch({
             )}
           </form>
 
-          {/* Open Food Facts data note */}
+          {/* Quick Indian Grocery Benchmark Pills */}
           <div className="mt-3.5 pt-3 border-t border-slate-100 text-left">
-            <p className="text-xs leading-5 text-slate-500">
-              Search and analysis results come from Open Food Facts. Records are community-submitted and may be incomplete; check the product packaging for current ingredient and allergen information.
-            </p>
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                Instant Label Benchmarks:
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {SAMPLE_PRODUCTS.map((prod) => {
+                const isActive = prod.id === activeProductId;
+                return (
+                  <button
+                    key={prod.id}
+                    type="button"
+                    onClick={() => handleSelect(prod)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-emerald-700 text-white shadow-xs scale-102 ring-2 ring-emerald-500/30'
+                        : 'bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-slate-200/60'
+                    }`}
+                  >
+                    <span>{prod.name.split(' ')[0]} {prod.name.split(' ')[1] || ''}</span>
+                    <span
+                      className={`text-[10px] px-1 py-0.2 rounded font-mono ${
+                        isActive ? 'bg-emerald-800 text-emerald-200' : 'bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {prod.category}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 

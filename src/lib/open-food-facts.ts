@@ -14,6 +14,7 @@ export interface OffProduct {
   categoriesTags?: string[];
   nutritionBasis?: '100g' | '100ml';
   lastModifiedAt?: string | null;
+  imageUrls?: string[];
   imageUrl: string | null;
   imageSmallUrl: string | null;
   quantity: string;
@@ -36,7 +37,7 @@ export interface OffProduct {
     salt: number | null;
     sodium: number | null;
     fiber: number | null;
-    caffeine?: number | null;
+    caffeineMg: number | null;
   };
   nutritionPerServing?: {
     energyKcal: number | null;
@@ -51,8 +52,8 @@ export interface OffProduct {
     salt: number | null;
     sodium: number | null;
     fiber: number | null;
-    caffeine: number | null;
-  };
+    caffeineMg: number | null;
+  } | null;
   sourceUrl: string;
   scans?: number;
 }
@@ -69,14 +70,29 @@ function safeNum(val: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function safeNutrient(val: unknown): number | null {
-  const value = safeNum(val);
-  return value !== null && value >= 0 ? value : null;
-}
-
 function safeStr(val: unknown): string {
   if (val === null || val === undefined) return '';
   return String(val).trim();
+}
+
+function safeImageUrl(value: unknown): string | null {
+  const rawUrl = safeStr(value);
+  if (!rawUrl) return null;
+
+  try {
+    const url = new URL(rawUrl.startsWith('//') ? `https:${rawUrl}` : rawUrl);
+    const isOpenFoodFactsHost = url.hostname === 'openfoodfacts.org' ||
+      url.hostname.endsWith('.openfoodfacts.org');
+    if (isOpenFoodFactsHost && url.protocol === 'https:') return url.href;
+    if (isOpenFoodFactsHost && url.protocol === 'http:') {
+      url.protocol = 'https:';
+      return url.href;
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
 }
 
 function splitList(val: unknown): string[] {
@@ -95,11 +111,9 @@ export interface OffSearchResult {
   message?: string;
 }
 
-const SEARCH_FIELDS = 'code,product_name,product_name_en,brands,categories,categories_tags_en,quantity,serving_size,image_url,image_small_url,image_front_small_url,ingredients_text,ingredients_text_en,allergens,allergens_tags,labels,labels_tags,nutrition_grades,nutriscore_grade,nova_group,nutriments,nutrition_data_per,last_modified_t,link,url,unique_scans_n';
+const SEARCH_FIELDS = 'code,product_name,product_name_en,brands,categories,categories_tags_en,categories_tags,quantity,serving_size,image_url,image_small_url,image_front_url,image_front_small_url,image_front_thumb_url,image_thumb_url,ingredients_text,ingredients_text_en,allergens,allergens_tags,labels,labels_tags,nutrition_grades,nutriscore_grade,nova_group,nutriments,nutrition_data_per,last_modified_t,link,url,unique_scans_n';
 const SEARCH_CACHE_TTL_MS = 60_000;
 const SEARCH_CACHE_MAX_ENTRIES = 50;
-const CATEGORY_SEARCH_CACHE_TTL_MS = 5 * 60_000;
-const CATEGORY_SEARCH_CACHE_MAX_ENTRIES = 30;
 const SEARCH_REQUEST_INTERVAL_MS = 6_000;
 const SEARCH_REQUEST_TIMEOUT_MS = 10_000;
 const MAX_SEARCH_RETRIES = 2;
@@ -121,11 +135,7 @@ function normalize(s: string): string {
 }
 
 function normalizeCategoryTag(tag: string): string {
-  return tag
-    .toLowerCase()
-    .replace(/^en:/, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
+  return tag.toLowerCase().replace(/^en:/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
 export function getCachedSearchResult(query: string): OffSearchResult | null {
@@ -249,34 +259,14 @@ export function searchCategoryProducts(categoryTag: string): Promise<OffSearchRe
   const inFlight = inFlightCategorySearches.get(tag);
   if (inFlight) return inFlight;
 
-  const request = searchCategoryProductsUncached(tag).then((result) => {
-    if (result.status === 'found' || result.status === 'not_found') {
-      categorySearchCache.set(tag, { result, expiresAt: Date.now() + CATEGORY_SEARCH_CACHE_TTL_MS });
-      while (categorySearchCache.size > CATEGORY_SEARCH_CACHE_MAX_ENTRIES) {
-        const oldestTag = categorySearchCache.keys().next().value;
-        if (!oldestTag) break;
-        categorySearchCache.delete(oldestTag);
-      }
-    }
-    return result;
-  }).finally(() => {
-    inFlightCategorySearches.delete(tag);
-  });
-  inFlightCategorySearches.set(tag, request);
-  return request;
-}
-
-async function searchCategoryProductsUncached(categoryTag: string): Promise<OffSearchResult> {
   const params = new URLSearchParams({
-    categories_tags_en: categoryTag,
+    categories_tags_en: tag,
     page: '1',
     page_size: '40',
     fields: SEARCH_FIELDS,
   });
   const url = `https://world.openfoodfacts.org/api/v2/search?${params.toString()}`;
-
-  try {
-    const response = await queueSearchRequest(url);
+  const request = queueSearchRequest(url).then(async (response): Promise<OffSearchResult> => {
     if (!response.ok) {
       const isUnavailable = response.status === 408 || response.status === 425 ||
         response.status === 429 || response.status >= 500;
@@ -311,35 +301,37 @@ async function searchCategoryProductsUncached(categoryTag: string): Promise<OffS
       };
     }
 
-    const result = data as { count?: unknown; products: unknown[] };
-    const products = result.products
-      .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
-      .map((item) => parseProduct(item, ''))
-      .filter((item) => item.name !== 'Unknown Product');
-
-    return {
+    const products = ((data as { products: unknown[] }).products)
+      .filter((product): product is Record<string, unknown> => typeof product === 'object' && product !== null)
+      .map((product) => parseProduct(product, ''))
+      .filter((product) => product.categoriesTags?.some((candidateTag) => normalizeCategoryTag(candidateTag) === tag));
+    const result: OffSearchResult = {
       products,
-      count: safeNum(result.count) ?? products.length,
+      count: products.length,
       status: products.length > 0 ? 'found' : 'not_found',
     };
-  } catch {
-    return {
-      products: [],
-      count: 0,
-      status: 'unavailable',
-      message: 'Open Food Facts category search is temporarily unavailable. Please try again later.',
-    };
-  }
+    categorySearchCache.set(tag, { result, expiresAt: Date.now() + 5 * 60_000 });
+    return result;
+  }).catch((error: unknown): OffSearchResult => ({
+    products: [],
+    count: 0,
+    status: 'unavailable',
+    message: error instanceof Error
+      ? `Open Food Facts category search failed: ${error.message}`
+      : 'Open Food Facts category search is temporarily unavailable. Please try again later.',
+  })).finally(() => {
+    inFlightCategorySearches.delete(tag);
+  });
+  inFlightCategorySearches.set(tag, request);
+  return request;
 }
 
 async function searchProductsUncached(q: string): Promise<OffSearchResult> {
-  if (/^\d+$/.test(q)) {
+  // If the query is all digits, treat it as a barcode lookup
+  if (/^\d{6,14}$/.test(q)) {
     const barcodeResult = await lookupBarcode(q);
     if (barcodeResult.status === 'found' && barcodeResult.product) {
       return { products: [barcodeResult.product], count: 1, status: 'found' };
-    }
-    if (barcodeResult.status === 'not_found') {
-      return { products: [], count: 0, status: 'not_found', message: barcodeResult.message };
     }
     if (barcodeResult.status === 'error') {
       const isUnavailable = /HTTP (408|425|429|5\d\d)|Could not reach Open Food Facts/i.test(barcodeResult.message || '');
@@ -515,16 +507,26 @@ function parseProduct(p: Record<string, unknown>, fallbackCode: string): OffProd
   const nutriments = (p.nutriments || {}) as Record<string, unknown>;
   const nutritionBasis = safeStr(p.nutrition_data_per).toLowerCase() === '100ml' ? '100ml' : '100g';
   const nutrientValue = (name: string): number | null =>
-    safeNutrient(nutriments[`${name}_${nutritionBasis}`]) ??
-    (nutritionBasis === '100g' ? safeNutrient(nutriments[name]) : null);
+    safeNum(nutriments[`${name}_${nutritionBasis}`]) ??
+    (nutritionBasis === '100g' ? safeNum(nutriments[name]) : null);
   const servingNutrientValue = (name: string): number | null =>
-    safeNutrient(nutriments[`${name}_serving`]);
+    safeNum(nutriments[`${name}_serving`]);
+  const caffeineUnit = safeStr(nutriments.caffeine_unit).toLowerCase();
+  const caffeineInMilligrams = (value: number | null): number | null => {
+    if (value === null) return null;
+    if (caffeineUnit === 'mg') return value;
+    if (caffeineUnit === 'g') return value * 1000;
+    if (caffeineUnit === 'µg' || caffeineUnit === 'ug' || caffeineUnit === 'mcg') return value / 1000;
+    return null;
+  };
   const name = safeStr(p.product_name_en) || safeStr(p.product_name) || 'Unknown Product';
   const brand = safeStr(p.brands) || 'Unknown Brand';
   const category = safeStr(p.categories) || 'Uncategorized';
   const ingredients = safeStr(p.ingredients_text_en) || safeStr(p.ingredients_text) || '';
   const allergens = splitList(p.allergens);
   const allergensTags = ((p.allergens_tags as string[]) || []).map((t: string) => t.replace(/^en:/, ''));
+  const labels = splitList(p.labels);
+  const labelsTags = ((p.labels_tags as string[]) || []).map((t: string) => t.replace(/^en:/, ''));
   const categoriesTagsRaw = Array.isArray(p.categories_tags_en)
     ? p.categories_tags_en
     : Array.isArray(p.categories_tags)
@@ -534,8 +536,6 @@ function parseProduct(p: Record<string, unknown>, fallbackCode: string): OffProd
     .filter((tag): tag is string => typeof tag === 'string')
     .map((tag) => tag.replace(/^en:/, '').trim())
     .filter(Boolean);
-  const labels = splitList(p.labels);
-  const labelsTags = ((p.labels_tags as string[]) || []).map((t: string) => t.replace(/^en:/, ''));
   const allAllergens = [...new Set([...allergens, ...allergensTags])].filter((a) => a);
   const allLabels = [...new Set([...labels, ...labelsTags])].filter((l) => l);
 
@@ -543,6 +543,17 @@ function parseProduct(p: Record<string, unknown>, fallbackCode: string): OffProd
   const energyKj = nutrientValue('energy');
   const code = safeStr(p.code) || fallbackCode;
   const lastModifiedSeconds = safeNum(p.last_modified_t);
+  const imageUrls = [
+    p.image_url,
+    p.image_front_url,
+    p.image_front_small_url,
+    p.image_small_url,
+    p.image_front_thumb_url,
+    p.image_thumb_url,
+  ]
+    .map(safeImageUrl)
+    .filter((url): url is string => url !== null)
+    .filter((url, index, urls) => urls.indexOf(url) === index);
   const lastModifiedAt = lastModifiedSeconds !== null && lastModifiedSeconds > 0
     ? new Date(lastModifiedSeconds * 1000).toISOString()
     : null;
@@ -555,8 +566,12 @@ function parseProduct(p: Record<string, unknown>, fallbackCode: string): OffProd
     categoriesTags,
     nutritionBasis,
     lastModifiedAt,
-    imageUrl: safeStr(p.image_url) || safeStr(p.image_front_small_url) || null,
-    imageSmallUrl: safeStr(p.image_small_url) || null,
+    imageUrls,
+    imageUrl: imageUrls[0] ?? null,
+    imageSmallUrl: safeImageUrl(p.image_front_small_url) ??
+      safeImageUrl(p.image_small_url) ??
+      safeImageUrl(p.image_front_thumb_url) ??
+      safeImageUrl(p.image_thumb_url),
     quantity: safeStr(p.quantity) || 'Not specified',
     servingSize: safeStr(p.serving_size) || 'Not specified',
     ingredients,
@@ -577,7 +592,7 @@ function parseProduct(p: Record<string, unknown>, fallbackCode: string): OffProd
       salt: nutrientValue('salt'),
       sodium: nutrientValue('sodium'),
       fiber: nutrientValue('fiber'),
-      caffeine: nutrientValue('caffeine'),
+      caffeineMg: caffeineInMilligrams(nutrientValue('caffeine')),
     },
     nutritionPerServing: {
       energyKcal: servingNutrientValue('energy-kcal'),
@@ -592,7 +607,7 @@ function parseProduct(p: Record<string, unknown>, fallbackCode: string): OffProd
       salt: servingNutrientValue('salt'),
       sodium: servingNutrientValue('sodium'),
       fiber: servingNutrientValue('fiber'),
-      caffeine: servingNutrientValue('caffeine'),
+      caffeineMg: caffeineInMilligrams(servingNutrientValue('caffeine')),
     },
     sourceUrl: safeStr(p.link) || safeStr(p.url) || `https://world.openfoodfacts.org/product/${code}`,
     scans: safeNum(p.unique_scans_n) ?? 0,
@@ -603,28 +618,18 @@ export function parseOpenFoodFactsProduct(product: Record<string, unknown>): Off
   return parseProduct(product, '');
 }
 
-export function normalizeBarcode(barcode: string): { barcode: string } | { error: string } {
+export async function lookupBarcode(barcode: string, signal?: AbortSignal): Promise<OffLookupResult> {
   const clean = barcode.trim().replace(/\s/g, '');
-  if (!clean) return { error: 'Please enter a barcode number.' };
-  if (!/^\d+$/.test(clean)) return { error: 'A barcode can contain digits only.' };
-  if (![8, 12, 13, 14].includes(clean.length)) {
-    return { error: 'Enter a valid 8, 12, 13, or 14 digit barcode.' };
+  if (!clean) {
+    return { product: null, status: 'error', message: 'Please enter a barcode number.' };
   }
-  return { barcode: clean };
-}
 
-export async function lookupBarcode(barcode: string): Promise<OffLookupResult> {
-  const normalized = normalizeBarcode(barcode);
-  if ('error' in normalized) {
-    return { product: null, status: 'error', message: normalized.error };
-  }
-  const clean = normalized.barcode;
-
-  const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(clean)}.json?fields=code,product_name,product_name_en,brands,categories,categories_tags_en,quantity,serving_size,image_url,image_small_url,image_front_small_url,ingredients_text,ingredients_text_en,allergens,allergens_tags,labels,labels_tags,nutrition_grades,nutriscore_grade,nova_group,nutriments,nutrition_data_per,last_modified_t,link,url,unique_scans_n`;
+  const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(clean)}.json?fields=${encodeURIComponent(SEARCH_FIELDS)}`;
 
   try {
     const res = await fetch(url, {
-      headers: { 'Accept': 'application/json', 'User-Agent': 'FoodIQ/1.0 (web app)' },
+      headers: { 'Accept': 'application/json', 'User-Agent': 'IngrelytIQ/1.0 (web app)' },
+      ...(signal ? { signal } : {}),
     });
 
     if (!res.ok) {

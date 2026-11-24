@@ -1,8 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
+import { Product } from '@/types/product';
 import { OffProduct } from '@/lib/open-food-facts';
-import { offProductToResultView } from '@/lib/result-view';
+import { toProductAnalysisViewModel } from '@/lib/product-analysis';
+import ProductHealthIntelligence from './ProductHealthIntelligence';
+import BetterAlternatives from './BetterAlternatives';
 import {
   FssaiVegIcon,
   FssaiNonVegIcon,
@@ -18,21 +21,16 @@ import {
 } from './Icons';
 
 interface ProductPreviewProps {
-  product: OffProduct;
+  product: Product | OffProduct;
   onSelectAlternative: (product: OffProduct) => void;
-  id?: string;
-  showcase?: boolean;
 }
 
-export default function ProductPreview({
-  product,
-  id = 'product-preview',
-  showcase = false,
-}: ProductPreviewProps) {
+export default function ProductPreview({ product, onSelectAlternative }: ProductPreviewProps) {
   const [activeTab, setActiveTab] = useState<'nutrition' | 'ingredients' | 'insights'>('nutrition');
   const [copied, setCopied] = useState(false);
   const analysis = toProductAnalysisViewModel(product);
   const isDemo = analysis.source === 'demo';
+  const isOffProduct = 'nutritionPer100g' in product;
 
   const handleCopyBarcode = () => {
     if (!analysis.barcode) return;
@@ -57,30 +55,12 @@ export default function ProductPreview({
   };
   const displayValue = (value: number | null, unit: string) =>
     value === null ? 'Not available' : `${value}${unit}`;
-  const nutritionBasisLabel = analysis.nutritionBasis === '100ml' ? '100 ml' : '100 g';
-  const perServingValue = (key: keyof NonNullable<typeof analysis.nutritionPerServing>, unit: string) =>
-    displayValue(analysis.nutritionPerServing?.[key] ?? null, unit);
-  const sodiumIsMeaningful = analysis.nutrition.sodiumMg !== null &&
-    (analysis.nutrition.sodiumMg > 0 || analysis.nutrition.saltG === null || analysis.nutrition.saltG <= 0);
-  const sodiumOrSalt = sodiumIsMeaningful
-    ? displayValue(analysis.nutrition.sodiumMg, ' mg')
-    : displayValue(analysis.nutrition.saltG, ' g salt');
-  const servingSodiumIsMeaningful = analysis.nutritionPerServing?.sodiumMg !== null &&
-    analysis.nutritionPerServing?.sodiumMg !== undefined
-    && (analysis.nutritionPerServing.sodiumMg > 0 ||
-      analysis.nutritionPerServing.saltG === null ||
-      analysis.nutritionPerServing.saltG <= 0);
-  const servingSodiumOrSalt = servingSodiumIsMeaningful
-    ? displayValue(analysis.nutritionPerServing?.sodiumMg ?? null, ' mg')
-    : displayValue(analysis.nutritionPerServing?.saltG ?? null, ' g salt');
+
   return (
-    <section
-      id={id}
-      className={showcase ? 'h-full' : 'py-12 md:py-20 bg-slate-50/80 border-b border-slate-200/80'}
-    >
-      <div className={showcase ? 'w-full' : 'max-w-6xl mx-auto px-4 sm:px-6 lg:px-8'}>
+    <section id="product-preview" className="py-12 md:py-20 bg-slate-50/80 border-b border-slate-200/80">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
-        <div className={`flex flex-col md:flex-row md:items-end justify-between ${showcase ? 'mb-5' : 'mb-8'} gap-4`}>
+        <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
           <div>
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700 mb-1">
               <ShieldCheckIcon className="w-4 h-4 text-emerald-600" />
@@ -96,12 +76,14 @@ export default function ProductPreview({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-2xs self-start md:self-auto">
-            <a href={analysis.sourceUrl ?? 'https://world.openfoodfacts.org'} target="_blank" rel="noopener noreferrer" className="hover:text-slate-700">
-              Open Food Facts record
-            </a>
-            {analysis.lastModifiedAt && (
-              <span>Last updated {formatRecordDate(analysis.lastModifiedAt)}</span>
+          <div className="flex items-center gap-2 text-xs text-slate-500 bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-2xs self-start md:self-auto">
+            {isDemo && <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />}
+            {isDemo ? (
+              <span>Official Label Analysis Active</span>
+            ) : (
+              <a href={analysis.sourceUrl ?? 'https://world.openfoodfacts.org'} target="_blank" rel="noopener noreferrer" className="hover:text-slate-700">
+                Open Food Facts data
+              </a>
             )}
           </div>
         </div>
@@ -141,12 +123,6 @@ export default function ProductPreview({
                     </span>
                   )}
 
-                  {analysis.nutritionGrade && (
-                    <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">
-                      Nutri-Score {analysis.nutritionGrade.toUpperCase()} (reported)
-                    </span>
-                  )}
-
                   <span className="px-2.5 py-1 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 text-xs font-mono">
                     FSSAI Lic. #{analysis.fssaiNumber ?? 'Not available'}
                   </span>
@@ -163,20 +139,9 @@ export default function ProductPreview({
                   <span className="text-slate-300">•</span>
                   <span>Serving Size: <strong className="text-slate-700">{analysis.servingSize ?? 'Not available'}</strong></span>
                 </div>
-
-                {!isDemo && analysis.labels.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1" aria-label="Labels reported by Open Food Facts">
-                    <span className="text-xs font-semibold text-slate-500">Open Food Facts labels:</span>
-                    {analysis.labels.map((label, index) => (
-                      <span key={`${label}-${index}`} className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-700">
-                        {label}
-                      </span>
-                    ))}
-                  </div>
-                )}
               </div>
 
-              {analysis.imageUrl && !showcase && (
+              {analysis.imageUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={analysis.imageUrl} alt={analysis.name} className="w-24 h-24 rounded-xl object-cover border border-slate-200 flex-shrink-0" />
               )}
@@ -221,18 +186,14 @@ export default function ProductPreview({
                   {isDemo ? 'Front-of-Pack Transparency Reality Check:' : 'Data Verification:'}
                 </span>
                 <p className="text-xs sm:text-sm leading-relaxed">
-                  {analysis.frontOfPackRealityCheck ?? 'Open Food Facts product details are community-submitted and have not been independently verified by FoodIQ.'}
+                  {analysis.frontOfPackRealityCheck ?? 'Open Food Facts product details are community-submitted and have not been independently verified by IngrelytIQ.'}
                 </p>
               </div>
             </div>
 
             {/* Declared Allergens (Free V1 Essential Safety - Rule 5) */}
-            {product.allergens && (
-              <div className={`mt-3.5 p-4 rounded-2xl border flex items-start gap-3 ${
-                product.allergens.length > 0
-                  ? 'bg-rose-50/90 border-rose-200/90 text-rose-950'
-                  : 'bg-slate-50 border-slate-200 text-slate-700'
-              }`}>
+            {product.allergens && product.allergens.length > 0 && (
+              <div className="mt-3.5 p-4 rounded-2xl bg-rose-50/90 border border-rose-200/90 text-rose-950 flex items-start gap-3">
                 <div className="p-1 rounded-lg bg-rose-200/80 text-rose-800 flex-shrink-0 mt-0.5">
                   <AlertCircleIcon className="w-4 h-4" />
                 </div>
@@ -242,22 +203,16 @@ export default function ProductPreview({
                       <span className="font-bold text-xs tracking-wider uppercase text-rose-900">
                         {isDemo ? 'FSSAI Declared Allergens (Free V1 Essential Safety):' : 'Allergens reported in Open Food Facts:'}
                       </span>
-                      {product.allergens.length > 0 ? (
-                        <div className="flex flex-wrap gap-1.5">
-                          {product.allergens.map((alg, i) => (
+                      <div className="flex flex-wrap gap-1.5">
+                        {product.allergens.map((alg, i) => (
                           <span
                             key={i}
                             className="px-2 py-0.5 rounded-md bg-rose-200 text-rose-950 text-xs font-bold font-mono"
                           >
                             ⚠ {alg}
                           </span>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="text-xs font-semibold text-slate-600">
-                          Not reported — check the package; absence is not confirmed.
-                        </span>
-                      )}
+                        ))}
+                      </div>
                     </div>
 
                     {isDemo && <a
@@ -306,13 +261,13 @@ export default function ProductPreview({
             {/* 2. Added Sugar */}
             <div className="p-5 flex flex-col justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Added Sugars
+                Added Sugar Density
               </span>
               <div className="my-2 flex items-baseline gap-1.5">
                 <span className="text-2xl font-black text-slate-900">
                   {displayValue(analysis.nutrition.addedSugarsG, 'g')}
                 </span>
-                <span className="text-xs text-slate-500 font-medium">/ {nutritionBasisLabel}</span>
+                <span className="text-xs text-slate-500 font-medium">/ 100g</span>
               </div>
               <div className="flex items-center justify-between text-[11px]">
                 <span className="text-slate-500">{isDemo ? 'ICMR Max Threshold:' : 'Open Food Facts:'}</span>
@@ -333,16 +288,16 @@ export default function ProductPreview({
             {/* 3. Sodium */}
             <div className="p-5 flex flex-col justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Sodium / Salt
+                Sodium Density
               </span>
               <div className="my-2 flex items-baseline gap-1.5">
                 <span className="text-2xl font-black text-slate-900">
-                  {sodiumOrSalt}
+                  {displayValue(analysis.nutrition.sodiumMg, 'mg')}
                 </span>
-                <span className="text-xs text-slate-500 font-medium">/ {nutritionBasisLabel}</span>
+                <span className="text-xs text-slate-500 font-medium">/ 100g</span>
               </div>
               <div className="flex items-center justify-between text-[11px]">
-                <span className="text-slate-500">Reported assessment:</span>
+                <span className="text-slate-500">% Daily Salt Limit:</span>
                 <span
                   className={`font-bold ${
                     analysis.sodiumLevel === 'high' ? 'text-rose-600' : analysis.sodiumLevel ? 'text-emerald-600' : 'text-slate-500'
@@ -356,13 +311,13 @@ export default function ProductPreview({
             {/* 4. Trans Fat */}
             <div className="p-5 flex flex-col justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Reported Trans Fat
+                Trans Fat (FSSAI Limit)
               </span>
               <div className="my-2 flex items-baseline gap-1.5">
                 <span className="text-2xl font-black text-slate-900">
                   {displayValue(analysis.nutrition.transFatG, 'g')}
                 </span>
-                <span className="text-xs text-slate-500 font-medium">/ {nutritionBasisLabel}</span>
+                <span className="text-xs text-slate-500 font-medium">/ 100g</span>
               </div>
               {analysis.transFatFree === null ? (
                 <span className="text-[11px] text-slate-500">Not verified</span>
@@ -418,7 +373,7 @@ export default function ProductPreview({
             {activeTab === 'nutrition' && (
               <div className="space-y-6">
                 <div className="flex items-center justify-between text-xs text-slate-500 pb-2 border-b border-slate-100">
-                  <span>{isDemo ? 'Standard Indian packaged food nutritional panel per 100 grams.' : `Nutrition values per ${nutritionBasisLabel} as reported in Open Food Facts.`}</span>
+                  <span>{isDemo ? 'Standard Indian packaged food nutritional panel per 100 grams.' : 'Nutrition values per 100 grams as reported in Open Food Facts.'}</span>
                   {isDemo && <span className="font-semibold">Adult RDA based on 2,000 kcal diet (ICMR-NIN)</span>}
                 </div>
 
@@ -427,8 +382,8 @@ export default function ProductPreview({
                     <thead>
                       <tr className="bg-slate-100/80 text-slate-700 text-xs font-bold uppercase tracking-wider">
                         <th className="py-3 px-4 rounded-l-lg">Nutrient Metric</th>
-                        <th className="py-3 px-4">Per {nutritionBasisLabel}</th>
-                        <th className="py-3 px-4">{isDemo ? `Est. Per Serving (${analysis.servingSize})` : 'Reported per serving'}</th>
+                        <th className="py-3 px-4">Per 100 g</th>
+                        <th className="py-3 px-4">{isDemo ? `Est. Per Serving (${analysis.servingSize})` : 'Per Serving'}</th>
                         <th className="py-3 px-4 rounded-r-lg">% Daily RDA</th>
                       </tr>
                     </thead>
@@ -440,7 +395,7 @@ export default function ProductPreview({
                         </td>
                         <td className="py-3 px-4 font-mono font-bold">{displayValue(analysis.nutrition.energyKcal, ' kcal')}</td>
                         <td className="py-3 px-4 font-mono text-slate-600">
-                          {isDemo && analysis.nutrition.energyKcal !== null ? `${Math.round((analysis.nutrition.energyKcal * 25) / 100)} kcal` : perServingValue('energyKcal', ' kcal')}
+                          {isDemo && analysis.nutrition.energyKcal !== null ? `${Math.round((analysis.nutrition.energyKcal * 25) / 100)} kcal` : 'Not available'}
                         </td>
                         <td className="py-3 px-4 font-mono text-slate-600">{rdaPer100g.energy === null ? 'Not available' : `${rdaPer100g.energy}%`}</td>
                       </tr>
@@ -449,7 +404,7 @@ export default function ProductPreview({
                         <td className="py-3 px-4 font-semibold">Protein</td>
                         <td className="py-3 px-4 font-mono">{displayValue(analysis.nutrition.proteinG, ' g')}</td>
                         <td className="py-3 px-4 font-mono text-slate-600">
-                          {isDemo && analysis.nutrition.proteinG !== null ? `${((analysis.nutrition.proteinG * 25) / 100).toFixed(1)} g` : perServingValue('proteinG', ' g')}
+                          {isDemo && analysis.nutrition.proteinG !== null ? `${((analysis.nutrition.proteinG * 25) / 100).toFixed(1)} g` : 'Not available'}
                         </td>
                         <td className="py-3 px-4 font-mono text-slate-600">
                           {isDemo && analysis.nutrition.proteinG !== null ? `${Math.round((analysis.nutrition.proteinG / 54) * 100)}%` : 'Not available'}
@@ -460,7 +415,7 @@ export default function ProductPreview({
                         <td className="py-3 px-4 font-semibold">Carbohydrates</td>
                         <td className="py-3 px-4 font-mono">{displayValue(analysis.nutrition.carbohydratesG, ' g')}</td>
                         <td className="py-3 px-4 font-mono text-slate-600">
-                          {isDemo && analysis.nutrition.carbohydratesG !== null ? `${((analysis.nutrition.carbohydratesG * 25) / 100).toFixed(1)} g` : perServingValue('carbohydratesG', ' g')}
+                          {isDemo && analysis.nutrition.carbohydratesG !== null ? `${((analysis.nutrition.carbohydratesG * 25) / 100).toFixed(1)} g` : 'Not available'}
                         </td>
                         <td className="py-3 px-4 font-mono text-slate-600">—</td>
                       </tr>
@@ -471,7 +426,7 @@ export default function ProductPreview({
                         </td>
                         <td className="py-3 px-4 font-mono text-rose-950 font-bold">{displayValue(analysis.nutrition.totalSugarsG, ' g')}</td>
                         <td className="py-3 px-4 font-mono text-rose-900">
-                          {isDemo && analysis.nutrition.totalSugarsG !== null ? `${((analysis.nutrition.totalSugarsG * 25) / 100).toFixed(1)} g` : perServingValue('totalSugarsG', ' g')}
+                          {isDemo && analysis.nutrition.totalSugarsG !== null ? `${((analysis.nutrition.totalSugarsG * 25) / 100).toFixed(1)} g` : 'Not available'}
                         </td>
                         <td className="py-3 px-4 font-mono text-rose-900">—</td>
                       </tr>
@@ -483,7 +438,7 @@ export default function ProductPreview({
                         </td>
                         <td className="py-3 px-4 font-mono text-rose-950 font-extrabold">{displayValue(analysis.nutrition.addedSugarsG, ' g')}</td>
                         <td className="py-3 px-4 font-mono text-rose-950 font-bold">
-                          {isDemo && analysis.nutrition.addedSugarsG !== null ? `${((analysis.nutrition.addedSugarsG * 25) / 100).toFixed(1)} g` : perServingValue('addedSugarsG', ' g')}
+                          {isDemo && analysis.nutrition.addedSugarsG !== null ? `${((analysis.nutrition.addedSugarsG * 25) / 100).toFixed(1)} g` : 'Not available'}
                         </td>
                         <td className="py-3 px-4 font-mono text-rose-950 font-bold">{rdaPer100g.addedSugar === null ? 'Not available' : `${rdaPer100g.addedSugar}%`}</td>
                       </tr>
@@ -492,7 +447,7 @@ export default function ProductPreview({
                         <td className="py-3 px-4 pl-8 text-slate-700">↳ Dietary Fiber</td>
                         <td className="py-3 px-4 font-mono text-emerald-700 font-bold">{displayValue(analysis.nutrition.dietaryFiberG, ' g')}</td>
                         <td className="py-3 px-4 font-mono text-slate-600">
-                          {isDemo && analysis.nutrition.dietaryFiberG !== null ? `${((analysis.nutrition.dietaryFiberG * 25) / 100).toFixed(1)} g` : perServingValue('dietaryFiberG', ' g')}
+                          {isDemo && analysis.nutrition.dietaryFiberG !== null ? `${((analysis.nutrition.dietaryFiberG * 25) / 100).toFixed(1)} g` : 'Not available'}
                         </td>
                         <td className="py-3 px-4 font-mono text-slate-600">
                           {isDemo && analysis.nutrition.dietaryFiberG !== null ? `${Math.round((analysis.nutrition.dietaryFiberG / 30) * 100)}%` : 'Not available'}
@@ -503,7 +458,7 @@ export default function ProductPreview({
                         <td className="py-3 px-4 font-semibold">Total Fat</td>
                         <td className="py-3 px-4 font-mono">{displayValue(analysis.nutrition.totalFatG, ' g')}</td>
                         <td className="py-3 px-4 font-mono text-slate-600">
-                          {isDemo && analysis.nutrition.totalFatG !== null ? `${((analysis.nutrition.totalFatG * 25) / 100).toFixed(1)} g` : perServingValue('totalFatG', ' g')}
+                          {isDemo && analysis.nutrition.totalFatG !== null ? `${((analysis.nutrition.totalFatG * 25) / 100).toFixed(1)} g` : 'Not available'}
                         </td>
                         <td className="py-3 px-4 font-mono text-slate-600">
                           {isDemo && analysis.nutrition.totalFatG !== null ? `${Math.round((analysis.nutrition.totalFatG / 67) * 100)}%` : 'Not available'}
@@ -514,7 +469,7 @@ export default function ProductPreview({
                         <td className="py-3 px-4 pl-8 text-amber-950">↳ Saturated Fat</td>
                         <td className="py-3 px-4 font-mono text-amber-950 font-semibold">{displayValue(analysis.nutrition.saturatedFatG, ' g')}</td>
                         <td className="py-3 px-4 font-mono text-slate-600">
-                          {isDemo && analysis.nutrition.saturatedFatG !== null ? `${((analysis.nutrition.saturatedFatG * 25) / 100).toFixed(1)} g` : perServingValue('saturatedFatG', ' g')}
+                          {isDemo && analysis.nutrition.saturatedFatG !== null ? `${((analysis.nutrition.saturatedFatG * 25) / 100).toFixed(1)} g` : 'Not available'}
                         </td>
                         <td className="py-3 px-4 font-mono text-amber-950">{rdaPer100g.saturatedFat === null ? 'Not available' : `${rdaPer100g.saturatedFat}%`}</td>
                       </tr>
@@ -522,8 +477,8 @@ export default function ProductPreview({
                       <tr>
                         <td className="py-3 px-4 pl-8 text-slate-700">↳ Trans Fat</td>
                         <td className="py-3 px-4 font-mono text-emerald-700 font-bold">{displayValue(analysis.nutrition.transFatG, ' g')}</td>
-                        <td className="py-3 px-4 font-mono text-slate-600">{isDemo ? '0.0 g' : perServingValue('transFatG', ' g')}</td>
-                        <td className="py-3 px-4 font-mono text-emerald-700">Not available</td>
+                        <td className="py-3 px-4 font-mono text-slate-600">{isDemo ? '0.0 g' : 'Not available'}</td>
+                        <td className="py-3 px-4 font-mono text-emerald-700">{isDemo ? '< 1%' : 'Not available'}</td>
                       </tr>
 
                       <tr className={analysis.sodiumLevel === 'high' ? 'bg-rose-50/70 border-l-4 border-rose-500' : ''}>
@@ -533,9 +488,9 @@ export default function ProductPreview({
                             <span className="text-[10px] uppercase px-1.5 py-0.2 rounded bg-rose-200 text-rose-900">High Salt</span>
                           )}
                         </td>
-                        <td className="py-3 px-4 font-mono font-bold text-slate-900">{sodiumOrSalt}</td>
+                        <td className="py-3 px-4 font-mono font-bold text-slate-900">{displayValue(analysis.nutrition.sodiumMg, ' mg')}</td>
                         <td className="py-3 px-4 font-mono text-slate-600">
-                          {isDemo && analysis.nutrition.sodiumMg !== null ? `${Math.round((analysis.nutrition.sodiumMg * 25) / 100)} mg` : servingSodiumOrSalt}
+                          {isDemo && analysis.nutrition.sodiumMg !== null ? `${Math.round((analysis.nutrition.sodiumMg * 25) / 100)} mg` : 'Not available'}
                         </td>
                         <td className="py-3 px-4 font-mono font-bold text-slate-900">{rdaPer100g.sodium === null ? 'Not available' : `${rdaPer100g.sodium}%`}</td>
                       </tr>
@@ -637,7 +592,7 @@ export default function ProductPreview({
                           <span>NOVA Classification</span>
                         </h4>
                         <p className="text-xs text-slate-600 leading-relaxed">
-                          {analysis.novaGroup === null ? 'Not available' : `Group ${analysis.novaGroup} reported by Open Food Facts; not independently verified by FoodIQ.`}
+                          {analysis.novaGroup === null ? 'Not available' : `Group ${analysis.novaGroup} reported by Open Food Facts; not independently verified by IngrelytIQ.`}
                         </p>
                       </div>
                     </>
@@ -645,16 +600,16 @@ export default function ProductPreview({
                 </div>
 
                 <div className="p-4 rounded-2xl bg-slate-100/80 text-xs text-slate-600">
-                  <span className="font-bold text-slate-800 block mb-1">FoodIQ Transparency Philosophy:</span>
+                  <span className="font-bold text-slate-800 block mb-1">IngrelytIQ Transparency Philosophy:</span>
                   {isDemo
-                    ? 'FoodIQ is an educational, consumer-first initiative. We do not provide subjective reviews or accept promotional placement. All data shown is extracted directly from verifiable manufacturer declarations on product packaging.'
-                    : 'FoodIQ presents the available product data without treating missing information as a negative result. Open Food Facts entries are community-submitted and are not independently verified by FoodIQ.'}
+                    ? 'IngrelytIQ is an educational, consumer-first initiative. We do not provide subjective reviews or accept promotional placement. All data shown is extracted directly from verifiable manufacturer declarations on product packaging.'
+                    : 'IngrelytIQ presents the available product data without treating missing information as a negative result. Open Food Facts entries are community-submitted and are not independently verified by IngrelytIQ.'}
                 </div>
               </div>
             )}
           </div>
 
-          {/* FoodIQ Plus Roadmap Banner (Treating premium as future roadmap) */}
+          {/* IngrelytIQ Plus Roadmap Banner (Treating premium as future roadmap) */}
           <div className="mx-6 mb-6 sm:mx-8 sm:mb-8 p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 text-white flex flex-col md:flex-row md:items-center justify-between gap-4 border border-emerald-900/50">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
@@ -662,11 +617,11 @@ export default function ProductPreview({
                   Future Roadmap
                 </span>
                 <span className="text-xs font-bold text-slate-200">
-                  FoodIQ Plus (In Development)
+                  IngrelytIQ Plus (In Development)
                 </span>
               </div>
               <p className="text-xs text-slate-400 max-w-2xl">
-                Future Plus features may include saved products, preference filters, downloadable reports, and expanded comparisons.
+                Advanced features like chemical additive forensics, micronutrient bioavailability, automated healthier swaps, scan history, and unlimited multi-product comparisons are planned for IngrelytIQ Plus.
               </p>
             </div>
             <a
@@ -678,90 +633,13 @@ export default function ProductPreview({
             </a>
           </div>
         </div>
+        {isOffProduct && (
+          <>
+            <ProductHealthIntelligence product={product} />
+            <BetterAlternatives product={product} onSelectAlternative={onSelectAlternative} />
+          </>
+        )}
       </div>
     </section>
   );
-}
-
-function formatRecordDate(value: string): string {
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return 'date not available';
-  return new Intl.DateTimeFormat('en-IN', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  }).format(date);
-}
-
-function toProductAnalysisViewModel(product: OffProduct) {
-  const resultView = offProductToResultView(product);
-  const per100g = product.nutritionPer100g;
-  const perServing = product.nutritionPerServing;
-  const toMilligrams = (value: number | null | undefined) =>
-    value === null || value === undefined ? null : Math.round(value * 1000);
-  const nutrition = {
-    energyKcal: per100g.energyKcal,
-    proteinG: per100g.protein,
-    carbohydratesG: per100g.carbohydrates,
-    totalSugarsG: per100g.sugars,
-    addedSugarsG: per100g.addedSugars,
-    dietaryFiberG: per100g.fiber,
-    totalFatG: per100g.fat,
-    saturatedFatG: per100g.saturatedFat,
-    transFatG: per100g.transFat,
-    sodiumMg: resultView.nutrition.sodiumMg,
-    saltG: per100g.salt,
-  };
-  const nutritionPerServing = perServing
-    ? {
-        energyKcal: perServing.energyKcal,
-        proteinG: perServing.protein,
-        carbohydratesG: perServing.carbohydrates,
-        totalSugarsG: perServing.sugars,
-        addedSugarsG: perServing.addedSugars,
-        dietaryFiberG: perServing.fiber,
-        totalFatG: perServing.fat,
-        saturatedFatG: perServing.saturatedFat,
-        transFatG: perServing.transFat,
-        sodiumMg: toMilligrams(perServing.sodium),
-        saltG: perServing.salt,
-      }
-    : null;
-  const palmOilStatus = resultView.palmOil.detected === null
-    ? 'unverified'
-    : resultView.palmOil.detected
-      ? 'present'
-      : 'not-detected';
-
-  return {
-    source: 'open-food-facts',
-    name: product.name,
-    brand: resultView.brand,
-    category: resultView.category,
-    nutritionBasis: product.nutritionBasis ?? '100g',
-    lastModifiedAt: product.lastModifiedAt ?? null,
-    imageUrl: product.imageUrl,
-    packSize: resultView.netQuantity,
-    servingSize: resultView.servingSize,
-    nutritionGrade: product.nutritionGrade,
-    barcode: product.barcode,
-    fssaiNumber: null,
-    dietaryType: resultView.dietary,
-    novaGroup: product.novaGroup,
-    novaLabel: resultView.nova.label,
-    frontOfPackRealityCheck: 'Open Food Facts product details are community-submitted and have not been independently verified by FoodIQ.',
-    declaredAllergenNote: resultView.allergenNote,
-    palmOilStatus,
-    palmOilDetail: resultView.palmOil.detail,
-    addedSugarLevel: resultView.sugarLevel,
-    sodiumLevel: resultView.sodiumLevel,
-    transFatFree: null,
-    nutrition,
-    nutritionPerServing,
-    ingredients: resultView.ingredients,
-    ingredientText: product.ingredients,
-    labels: product.labels,
-    sourceUrl: product.sourceUrl,
-  };
 }

@@ -11,15 +11,15 @@ export default function Footer() {
           <div className="md:col-span-2 space-y-4">
             <div className="flex items-center gap-2.5">
               <Image
-                src="/foodiq-logo.png"
-                alt="FoodIQ green apple checkmark logo"
+                src="/ingrelytiq-logo.png"
+                alt="IngrelytIQ green apple logo"
                 width={64}
                 height={43}
-                className="w-10 h-10 rounded-xl object-cover shadow-md shadow-emerald-700/20"
+                className="w-14 h-10 rounded-xl object-contain shadow-md shadow-emerald-700/20"
               />
               <div className="flex flex-col">
                 <span className="font-extrabold text-2xl text-white tracking-tight">
-                  Food<span className="text-emerald-400">IQ</span>
+                  Ingrelyt<span className="text-emerald-400">IQ</span>
                 </span>
                 <span className="text-xs text-slate-400 font-medium tracking-wide">
                   Know What&apos;s Inside.
@@ -28,7 +28,7 @@ export default function Footer() {
             </div>
 
             <p className="text-slate-400 text-sm leading-relaxed max-w-md">
-              FoodIQ is India&apos;s dedicated consumer food transparency platform. We believe every Indian family deserves uncompromised, objective facts about what they feed their children.
+              IngrelytIQ is India&apos;s dedicated consumer food transparency platform. We believe every Indian family deserves uncompromised, objective facts about what they feed their children.
             </p>
 
             <div className="flex items-center gap-2 text-xs text-emerald-400 font-semibold pt-2">
@@ -65,7 +65,7 @@ export default function Footer() {
               </li>
               <li>
                 <a href="#how-it-works" className="hover:text-emerald-400 transition-colors">
-                  How FoodIQ Works
+                  How IngrelytIQ Works
                 </a>
               </li>
             </ul>
@@ -89,12 +89,12 @@ export default function Footer() {
         <div className="pt-8 space-y-4">
           <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-800 text-xs text-slate-400 leading-relaxed">
             <strong className="text-slate-300 block mb-1">Consumer Transparency Disclaimer:</strong>
-            FoodIQ presents ingredient, allergen, and nutrition data reported by Open Food Facts, a community-maintained database. Records may be incomplete or incorrect and are not independently verified by FoodIQ. Health notes link to public guidance and do not provide personal medical advice; always check the current product packaging.
+            IngrelytIQ presents ingredient, allergen, and nutrition data reported by Open Food Facts, a community-maintained database. Records may be incomplete or incorrect and are not independently verified by IngrelytIQ. Health notes link to public guidance and do not provide personal medical advice; always check the current product packaging.
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
             <div>
-              © {new Date().getFullYear()} FoodIQ India. All rights reserved.
+              © {new Date().getFullYear()} IngrelytIQ India. All rights reserved.
             </div>
             <div className="flex space-x-6">
               <span>Food Label Transparency</span>

@@ -25,7 +25,7 @@ export default function ProductDetailModal({ product, onClose }: ProductDetailMo
             </div>
             <div>
               <h3 className="font-extrabold text-slate-900 text-lg">Product Details</h3>
-              <p className="text-xs text-slate-500">FoodIQ label analysis</p>
+              <p className="text-xs text-slate-500">IngrelytIQ label analysis</p>
             </div>
           </div>
           <button
