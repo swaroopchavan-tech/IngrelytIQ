@@ -1,4 +1,4 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+<img width="1917" height="1077" alt="image" src="https://github.com/user-attachments/assets/24fab414-2a79-49fe-bea8-0ace4662c465" />This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
 
@@ -20,6 +20,15 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+# IngrelytIQ
+
+**Created by Swaroop Chavan**
+
+IngrelytIQ is an Indian food intelligence platform designed to make packaged food labels more transparent.
+
+🌐 **Official Website:** https://ingrelytiq.netlify.app
+
+**Founder:** Swaroop Chavan
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
