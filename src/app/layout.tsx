@@ -39,8 +39,8 @@ export const metadata: Metadata = {
     google: 'sH4sKhBMUnvnEvz9e6P6Myq7pxj4uW9JzmgSFb6XuIA',
   },
   icons: {
-    icon: '/ingrelytiq-logo.png',
-    apple: '/ingrelytiq-logo.png',
+    icon: '/favicon.png',
+    apple: '/favicon.png',
   },
 };
 
